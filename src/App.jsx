@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { data, save, remove, load, clear, sb, configured, signIn, signOut, exportBlob, onChange } from './db'
+import { data, save, saveMany, remove, load, clear, sb, configured, signIn, signOut, exportBlob, onChange } from './db'
 
 const STATUS = [
   ['pedido', 'Pedido'],
@@ -29,17 +29,47 @@ const mesExtenso = (ym) =>
 
 function Top({ title, action, onAction }) {
   return (
-    <>
-      <header className="top">
-        <span className="marca">Niques Cake</span>
-        {action && (
-          <button type="button" className="btn-top" onClick={onAction}>
-            {action}
-          </button>
-        )}
-      </header>
-      {title && <h1 className="titulo">{title}</h1>}
-    </>
+    <div className="titulo-linha">
+      <h1 className="titulo">{title}</h1>
+      {action && (
+        <button type="button" className="btn-top" onClick={onAction}>
+          {action}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function Cabecalho({ aba, setAba }) {
+  const [aberto, setAberto] = useState(false)
+  useEffect(() => {
+    if (!aberto) return
+    const f = (e) => e.key === 'Escape' && setAberto(false)
+    addEventListener('keydown', f)
+    return () => removeEventListener('keydown', f)
+  }, [aberto])
+  return (
+    <header className="top">
+      <span className="marca">Niques Cake</span>
+      {setAba && (
+        <button type="button" className="btn-top" aria-expanded={aberto} aria-controls="menu" onClick={() => setAberto(!aberto)}>
+          Menu
+        </button>
+      )}
+      {aberto && (
+        <>
+          <div className="veu" onClick={() => setAberto(false)} />
+          <nav id="menu" className="menu" aria-label="Seções">
+            {ABAS.map(([k, nome]) => (
+              <button key={k} aria-current={aba === k ? 'page' : undefined} onClick={() => { setAba(k); setAberto(false) }}>
+                {nome}
+              </button>
+            ))}
+            <button className="sair" onClick={signOut}>Sair</button>
+          </nav>
+        </>
+      )}
+    </header>
   )
 }
 
@@ -89,6 +119,19 @@ function Apagar({ label, onConfirm }) {
 function OrderForm({ o, done }) {
   const clientes = [...data.clients].sort(porNome)
   const [err, setErr] = useState('')
+  const [valor, setValor] = useState(str(o.valor))
+  const [sinal, setSinal] = useState(str(o.sinal))
+  const menu = data.menu_items
+  const tamanhos = menu.filter((m) => m.tipo === 'tamanho')
+  const massas = menu.filter((m) => m.tipo === 'massa')
+  const recheios = menu.filter((m) => m.tipo.startsWith('recheio'))
+  function escolherTamanho(e) {
+    const t = tamanhos.find((x) => x.nome === e.target.value)
+    if (t && t.preco != null) {
+      setValor(str(t.preco))
+      setSinal(str(t.preco / 2))
+    }
+  }
 
   async function salvar(e) {
     e.preventDefault()
@@ -101,7 +144,7 @@ function OrderForm({ o, done }) {
     }
     if (!cid) return setErr('Escolha uma cliente ou digite o nome de uma nova.')
     const row = {
-      id: o.id, client_id: cid, entrega: f.entrega, descricao: f.descricao, sabor: f.sabor,
+      id: o.id, client_id: cid, entrega: f.entrega, descricao: f.descricao, sabor: f.sabor, recheio: f.recheio,
       tamanho: f.tamanho, valor: num(f.valor), sinal: num(f.sinal), status: f.status, obs: f.obs,
     }
     if (await save('orders', row)) done()
@@ -134,26 +177,36 @@ function OrderForm({ o, done }) {
         O que é
         <input name="descricao" placeholder="Ex.: bolo de 2 andares, tema jardim" defaultValue={o.descricao ?? ''} />
       </label>
+      <label>
+        Tamanho
+        <input name="tamanho" list="dl-tamanho" autoComplete="off" defaultValue={o.tamanho ?? ''} onChange={escolherTamanho} />
+        <datalist id="dl-tamanho">
+          {tamanhos.map((t) => <option key={t.id} value={t.nome} label={t.detalhe || ''} />)}
+        </datalist>
+      </label>
       <div className="duas">
         <label>
-          Sabor
-          <input name="sabor" defaultValue={o.sabor ?? ''} />
+          Massa
+          <input name="sabor" list="dl-massa" autoComplete="off" defaultValue={o.sabor ?? ''} />
+          <datalist id="dl-massa">{massas.map((m) => <option key={m.id} value={m.nome} />)}</datalist>
         </label>
         <label>
-          Tamanho
-          <input name="tamanho" placeholder="20 cm, 30 fatias" defaultValue={o.tamanho ?? ''} />
+          Recheio
+          <input name="recheio" list="dl-recheio" autoComplete="off" defaultValue={o.recheio ?? ''} />
+          <datalist id="dl-recheio">{recheios.map((m) => <option key={m.id} value={m.nome} />)}</datalist>
         </label>
       </div>
       <div className="duas">
         <label>
           Valor total (R$)
-          <input name="valor" inputMode="decimal" defaultValue={str(o.valor)} />
+          <input name="valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />
         </label>
         <label>
           Sinal pago (R$)
-          <input name="sinal" inputMode="decimal" defaultValue={str(o.sinal)} />
+          <input name="sinal" inputMode="decimal" value={sinal} onChange={(e) => setSinal(e.target.value)} />
         </label>
       </div>
+      <p className="mute dica">Encomendas mediante sinal de 50% do valor.</p>
       <label>
         Situação
         <select name="status" defaultValue={o.status ?? 'pedido'}>
@@ -215,7 +268,7 @@ function Agenda() {
               <span className="meio">
                 <strong>{o.cliente || 'Sem cliente'}</strong>
                 {o.descricao && <span>{o.descricao}</span>}
-                <span className="mute">{[o.sabor, o.tamanho].filter(Boolean).join(', ')}</span>
+                <span className="mute">{[[o.sabor, o.recheio].filter(Boolean).join(' com '), o.tamanho].filter(Boolean).join(', ')}</span>
                 <span className={'st st-' + o.status}>{statusNome[o.status]}</span>
               </span>
               <span className="dir">
@@ -407,6 +460,120 @@ function Receitas() {
   )
 }
 
+/* ---------- Cardápio ---------- */
+
+const TIPOS = [
+  ['tamanho', 'Tamanhos e preços'],
+  ['massa', 'Massas'],
+  ['recheio_tradicional', 'Recheios tradicionais'],
+  ['recheio_especial', 'Recheios especiais'],
+  ['adicional', 'Adicionais e extras'],
+]
+const PADRAO = [
+  ['tamanho', 'Bolo 13 cm', '7 a 10 fatias', 85],
+  ['tamanho', 'Bolo 15 cm', '10 a 15 fatias', 160],
+  ['tamanho', 'Bolo 20 cm', '20 a 25 fatias', 180],
+  ['tamanho', 'Bolo 25 cm', '30 a 35 fatias', 200],
+  ['tamanho', 'Bolo 30 cm', '50 fatias', 250],
+  ['massa', 'Baunilha'],
+  ['massa', 'Chocolate'],
+  ['massa', 'Red Velvet'],
+  ['recheio_tradicional', 'Brigadeiro'],
+  ['recheio_tradicional', 'Beijinho'],
+  ['recheio_tradicional', 'Creme branco'],
+  ['recheio_tradicional', 'Amendoim'],
+  ['recheio_especial', 'Doce de leite'],
+  ['recheio_especial', 'Doce de leite com ameixa'],
+  ['recheio_especial', 'Ninho com nutella'],
+  ['recheio_especial', 'Creme com morango'],
+  ['recheio_especial', 'Abacaxi com coco'],
+  ['adicional', 'Topo simples', '', 10],
+  ['adicional', 'Adicionais de frutas', 'a partir de', 10],
+  ['adicional', 'Topo de bolo 3D'],
+]
+
+function MenuForm({ m, done }) {
+  async function salvar(e) {
+    e.preventDefault()
+    const f = Object.fromEntries(new FormData(e.target))
+    const preco = f.preco.trim() === '' ? null : num(f.preco)
+    if (await save('menu_items', { id: m.id, tipo: f.tipo, nome: f.nome, detalhe: f.detalhe, preco })) done()
+  }
+  return (
+    <form onSubmit={salvar} className="form">
+      <label>
+        Tipo
+        <select name="tipo" defaultValue={m.tipo ?? 'tamanho'}>
+          {TIPOS.map(([k, n]) => (
+            <option key={k} value={k}>{n}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Nome
+        <input name="nome" required defaultValue={m.nome ?? ''} />
+      </label>
+      <label>
+        Detalhe (opcional)
+        <input name="detalhe" placeholder="Ex.: 10 a 15 fatias" defaultValue={m.detalhe ?? ''} />
+      </label>
+      <label>
+        Preço (R$)
+        <input name="preco" inputMode="decimal" defaultValue={str(m.preco)} />
+      </label>
+      <p className="mute dica">Deixe o preço vazio quando o valor for combinado caso a caso.</p>
+      <button className="btn">Salvar item</button>
+      {m.id && <Apagar label="Excluir item" onConfirm={async () => (await remove('menu_items', m.id)) && done()} />}
+    </form>
+  )
+}
+
+function Cardapio() {
+  const [sheet, setSheet] = useState(null)
+  const itens = data.menu_items
+  const carregar = () =>
+    saveMany('menu_items', PADRAO.map(([tipo, nome, detalhe = '', preco = null]) => ({ tipo, nome, detalhe, preco })))
+  return (
+    <>
+      <Top title="Cardápio" action="Novo item" onAction={() => setSheet({})} />
+      <main>
+        {itens.length === 0 && (
+          <>
+            <Vazio>Seu cardápio está vazio. Carregue a tabela de valores da Niques Cake e ajuste os preços quando precisar.</Vazio>
+            <div className="pad"><button className="btn" onClick={carregar}>Carregar tabela de valores</button></div>
+          </>
+        )}
+        {TIPOS.map(([tipo, nome]) => {
+          const lista = itens.filter((i) => i.tipo === tipo)
+          if (tipo === 'tamanho') lista.sort((a, b) => (a.preco ?? 1e9) - (b.preco ?? 1e9))
+          if (!lista.length) return null
+          return (
+            <section key={tipo}>
+              <h2 className="grupo">{nome}</h2>
+              {lista.map((i) => (
+                <button key={i.id} className="row item" onClick={() => setSheet(i)}>
+                  <span className="meio">
+                    <strong>{i.nome}</strong>
+                    {i.detalhe && <span className="mute">{i.detalhe}</span>}
+                  </span>
+                  <span className="dir">
+                    <b>{i.preco != null ? brl(i.preco) : tipo === 'adicional' ? 'Consultar' : ''}</b>
+                  </span>
+                </button>
+              ))}
+            </section>
+          )
+        })}
+      </main>
+      {sheet && (
+        <Sheet title={sheet.id ? 'Editar item' : 'Novo item'} onClose={() => setSheet(null)}>
+          <MenuForm m={sheet} done={() => setSheet(null)} />
+        </Sheet>
+      )}
+    </>
+  )
+}
+
 /* ---------- Caixa ---------- */
 
 function ExpenseForm({ g, done }) {
@@ -460,10 +627,7 @@ function Conta() {
       <p className="mute">
         Seus dados ficam guardados na nuvem e aparecem em qualquer aparelho em que você entrar. Se quiser, baixe uma cópia.
       </p>
-      <div className="duas">
-        <button className="btn ghost" onClick={baixar}>Baixar cópia</button>
-        <button className="btn ghost" onClick={signOut}>Sair</button>
-      </div>
+      <button className="btn ghost" onClick={baixar}>Baixar cópia</button>
     </section>
   )
 }
@@ -542,6 +706,7 @@ function Caixa() {
 const ABAS = [
   ['agenda', 'Encomendas', Agenda],
   ['clientes', 'Clientes', Clientes],
+  ['cardapio', 'Cardápio', Cardapio],
   ['receitas', 'Receitas', Receitas],
   ['caixa', 'Caixa', Caixa],
 ]
@@ -580,7 +745,7 @@ function Login() {
 
 const Aviso = ({ children }) => (
   <>
-    <Top />
+    <Cabecalho />
     <main><p className="vazio">{children}</p></main>
   </>
 )
@@ -618,19 +783,13 @@ export default function App() {
   if (estado === 'sem-config') return <Aviso>Faltam as chaves do Supabase. Veja o README para configurar.</Aviso>
   if (estado === 'carregando') return <Aviso>Abrindo…</Aviso>
   if (estado === 'erro') return <Aviso>Não consegui carregar os dados. Verifique a internet e recarregue a página.</Aviso>
-  if (estado === 'login') return <Login />
+  if (estado === 'login') return <><Cabecalho /><Login /></>
 
   const Tela = ABAS.find((a) => a[0] === aba)[2]
   return (
     <>
+      <Cabecalho aba={aba} setAba={setAba} />
       <Tela />
-      <nav className="nav" aria-label="Seções">
-        {ABAS.map(([k, nome]) => (
-          <button key={k} aria-current={aba === k ? 'page' : undefined} onClick={() => setAba(k)}>
-            {nome}
-          </button>
-        ))}
-      </nav>
     </>
   )
 }

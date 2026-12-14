@@ -7,7 +7,7 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY
 export const configured = Boolean(url && key)
 export const sb = configured ? createClient(url, key) : null
 
-export const data = { clients: [], orders: [], expenses: [], recipes: [] }
+export const data = { clients: [], orders: [], expenses: [], recipes: [], menu_items: [] }
 const TABLES = Object.keys(data)
 
 const listeners = new Set()
@@ -20,7 +20,11 @@ export const onChange = (f) => {
 export async function load() {
   const rs = await Promise.all(TABLES.map((t) => sb.from(t).select('*')))
   rs.forEach((r, i) => {
-    if (r.error) throw r.error
+    if (r.error) {
+      // o cardápio é opcional: sem a tabela ainda, o resto do app continua funcionando
+      if (TABLES[i] === 'menu_items') return void (data.menu_items = [])
+      throw r.error
+    }
     data[TABLES[i]] = r.data
   })
   notify()
@@ -42,6 +46,13 @@ export async function save(table, row) {
   if (r.error) return falha(r.error), null
   await load()
   return r.data
+}
+
+export async function saveMany(table, rows) {
+  const r = await sb.from(table).insert(rows)
+  if (r.error) return falha(r.error), false
+  await load()
+  return true
 }
 
 export async function remove(table, id) {

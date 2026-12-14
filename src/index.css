@@ -38,9 +38,14 @@ h1, h2 { font-family: var(--head); margin: 0; }
   background: #fff; color: var(--berry); border: 1.5px solid var(--berry); border-radius: 999px;
   padding: 9px 16px; font: 600 15px var(--head);
 }
-.titulo { font: 700 34px/1.15 var(--head); color: var(--ink); margin: 22px 16px 10px; }
+.titulo-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; margin: 22px 16px 10px; }
+.titulo { font: 700 32px/1.15 var(--head); color: var(--ink); margin: 0; }
+.grupo { font: 700 22px/1.2 var(--head); margin: 26px 16px 4px; }
+.item { grid-template-columns: 1fr auto; align-items: center; }
+.pad { padding: 0 16px; }
+.dica { margin: -4px 0 0; font-size: 14px; }
 
-main { padding: 8px 0 120px; }
+main { padding: 8px 0 56px; }
 .seg { display: flex; gap: 8px; padding: 0 16px 8px; }
 .seg button {
   background: none; border: 1px solid var(--line); border-radius: 999px;
@@ -85,23 +90,18 @@ button.row:active { background: #fbeef3; }
 
 .vazio { margin: 24px 16px; color: var(--mute); max-width: 36ch; }
 
-/* navegação inferior */
-.nav {
-  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
-  width: 100%; max-width: 560px; display: grid; grid-template-columns: repeat(4, 1fr);
-  background: var(--sheet); border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom); z-index: 6;
+/* menu suspenso */
+.veu { position: fixed; inset: 0; }
+.menu {
+  position: absolute; top: calc(100% + 6px); right: 12px; width: 230px; z-index: 1;
+  background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 6px; display: grid;
 }
-.nav button {
-  background: none; border: 0; padding: 15px 4px 14px; color: var(--mute);
-  font-weight: 600; font-size: 14px; position: relative;
+.menu button {
+  background: none; border: 0; border-radius: 10px; text-align: left; padding: 13px 14px;
+  font-size: 17px; color: var(--ink);
 }
-.nav button[aria-current='page'] { color: var(--berry); font-weight: 700; }
-.nav button[aria-current='page']::before {
-  content: ''; position: absolute; top: -1px; left: 22%; right: 22%; height: 3px;
-  background: var(--berry); border-radius: 0 0 3px 3px;
-}
-
+.menu button[aria-current='page'] { background: var(--field); color: var(--berry); font-weight: 700; }
+.menu .sair { color: var(--mute); border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; margin-top: 4px; }
 
 /* formulários em folha deslizante */
 .sheet {

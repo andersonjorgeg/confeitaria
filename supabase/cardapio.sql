@@ -1,0 +1,17 @@
+-- Rode este arquivo no SQL Editor se o projeto já existe (cria o cardápio e o campo de recheio).
+create table if not exists menu_items (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  tipo text not null check (tipo in ('tamanho','massa','recheio_tradicional','recheio_especial','adicional')),
+  nome text not null,
+  detalhe text,
+  preco numeric(10,2),
+  created_at timestamptz not null default now()
+);
+
+alter table menu_items enable row level security;
+drop policy if exists "somente o dono" on menu_items;
+create policy "somente o dono" on menu_items for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+alter table orders add column if not exists recheio text;

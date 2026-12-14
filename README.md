@@ -5,7 +5,7 @@ Feito para celular. React + Vite + Supabase (banco e login).
 
 ## Configurar o Supabase
 1. Crie um projeto em supabase.com.
-2. SQL Editor: cole `supabase/schema.sql` e rode.
+2. SQL Editor: cole `supabase/schema.sql` e rode. (Projeto já existente? Rode só `supabase/cardapio.sql`.)
 3. Authentication > Users > Add user: crie o e-mail e a senha de uso (marque Auto Confirm).
 4. Authentication > Sign In / Providers > Email: desligue "Allow new users to sign up".
 5. Project Settings > API: copie a Project URL e a chave `anon public`.
