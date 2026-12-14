@@ -116,11 +116,71 @@ function Apagar({ label, onConfirm }) {
 
 /* ---------- Encomendas ---------- */
 
+const waLink = (tel, msg) => {
+  let d = tel.replace(/\D/g, '')
+  if (d.length <= 11) d = '55' + d
+  return `https://wa.me/${d}?text=${encodeURIComponent(msg)}`
+}
+
+function mensagem(o, c) {
+  const itens = [o.tamanho, o.sabor && `massa ${o.sabor.toLowerCase()}`, o.recheio && `recheio ${o.recheio.toLowerCase()}`]
+    .filter(Boolean)
+    .join(', ')
+  const falta = o.valor - o.sinal
+  const l = [`Olá, ${(c.nome || '').split(' ')[0]}! Aqui é da Niques Cake. Confirmando a sua encomenda:`, '']
+  if (itens) l.push(`Pedido: ${itens}`)
+  if (o.descricao) l.push(`Detalhes: ${o.descricao}`)
+  l.push(`Entrega: ${o.entrega.split('-').reverse().join('/')}`, `Valor: ${brl(o.valor)}`)
+  if (o.sinal > 0) {
+    l.push(`Sinal pago: ${brl(o.sinal)}`)
+    if (falta > 0) l.push(`Falta pagar: ${brl(falta)}`)
+  } else if (o.valor > 0) {
+    l.push(`Para confirmar, o sinal é de 50% do valor (${brl(o.valor / 2)}).`)
+  }
+  l.push('', 'Qualquer dúvida é só chamar!')
+  return l.join('\n')
+}
+
+function Confirmacao({ o, done }) {
+  const c = data.clients.find((x) => x.id === o.client_id) || {}
+  const [tel, setTel] = useState(c.telefone ?? '')
+  const [msg, setMsg] = useState(() => mensagem(o, c))
+  const valido = tel.replace(/\D/g, '').length >= 10
+  // guarda o telefone no cliente se ele ainda não tinha (ou mudou)
+  const guardar = () => {
+    if (c.id && tel !== (c.telefone ?? '')) save('clients', { id: c.id, nome: c.nome, telefone: tel, obs: c.obs })
+  }
+  return (
+    <div className="form">
+      <p className="ok">
+        <strong>Encomenda salva.</strong> Quer avisar {c.nome ? c.nome.split(' ')[0] : 'o cliente'} pelo WhatsApp?
+      </p>
+      <label>
+        WhatsApp do cliente (com DDD)
+        <input type="tel" inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="21 99999-9999" />
+      </label>
+      <label>
+        Mensagem de confirmação
+        <textarea rows="10" value={msg} onChange={(e) => setMsg(e.target.value)} />
+      </label>
+      {valido ? (
+        <a className="btn" href={waLink(tel, msg)} target="_blank" rel="noreferrer" onClick={guardar}>
+          Enviar confirmação no WhatsApp
+        </a>
+      ) : (
+        <button className="btn" disabled>Digite o WhatsApp com DDD</button>
+      )}
+      <button type="button" className="link" onClick={done}>Agora não</button>
+    </div>
+  )
+}
+
 function OrderForm({ o, done }) {
   const clientes = [...data.clients].sort(porNome)
   const [err, setErr] = useState('')
   const [valor, setValor] = useState(str(o.valor))
   const [sinal, setSinal] = useState(str(o.sinal))
+  const [salvo, setSalvo] = useState(null)
   const menu = data.menu_items
   const tamanhos = menu.filter((m) => m.tipo === 'tamanho')
   const massas = menu.filter((m) => m.tipo === 'massa')
@@ -147,8 +207,13 @@ function OrderForm({ o, done }) {
       id: o.id, client_id: cid, entrega: f.entrega, descricao: f.descricao, sabor: f.sabor, recheio: f.recheio,
       tamanho: f.tamanho, valor: num(f.valor), sinal: num(f.sinal), status: f.status, obs: f.obs,
     }
-    if (await save('orders', row)) done()
+    const r = await save('orders', row)
+    if (!r) return
+    if (o.id) done()
+    else setSalvo(r)
   }
+
+  if (salvo) return <Confirmacao o={salvo} done={done} />
 
   return (
     <form onSubmit={salvar} className="form">
@@ -223,6 +288,11 @@ function OrderForm({ o, done }) {
       </label>
       {err && <p className="erro" role="alert">{err}</p>}
       <button className="btn">Salvar encomenda</button>
+      {o.id && (
+        <button type="button" className="btn ghost" onClick={() => setSalvo(o)}>
+          Mensagem de confirmação no WhatsApp
+        </button>
+      )}
       {o.id && <Apagar label="Excluir encomenda" onConfirm={async () => (await remove('orders', o.id)) && done()} />}
     </form>
   )

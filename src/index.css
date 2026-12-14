@@ -156,3 +156,8 @@ legend { font-weight: 600; font-size: 14px; margin-bottom: 8px; padding: 0; }
 @media (prefers-reduced-motion: reduce) {
   .sheet { animation: none; }
 }
+
+a.btn { text-decoration: none; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.ok { margin: 0; font-size: 17px; }
+.form textarea { resize: vertical; line-height: 1.4; }
