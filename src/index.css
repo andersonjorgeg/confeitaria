@@ -105,12 +105,6 @@ button.row:active { background: #ebe3f0; }
   background: var(--berry); border-radius: 0 0 3px 3px;
 }
 
-.aviso {
-  position: fixed; bottom: calc(60px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
-  width: calc(100% - 24px); max-width: 536px; z-index: 6;
-  background: var(--butter); color: var(--ink); border: 0; border-radius: 12px;
-  padding: 11px 14px; font-weight: 600; font-size: 14px; text-align: left;
-}
 
 /* formulários em folha deslizante */
 .sheet {

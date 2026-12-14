@@ -1,0 +1,59 @@
+-- Cole este arquivo inteiro no SQL Editor do Supabase e clique em Run.
+
+create table clients (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  nome text not null,
+  telefone text,
+  obs text,
+  created_at timestamptz not null default now()
+);
+
+create table orders (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  client_id bigint not null references clients(id) on delete restrict,
+  entrega date not null,
+  descricao text,
+  sabor text,
+  tamanho text,
+  valor numeric(10,2) not null default 0,
+  sinal numeric(10,2) not null default 0,
+  status text not null default 'pedido' check (status in ('pedido','producao','pronto','entregue')),
+  obs text,
+  created_at timestamptz not null default now()
+);
+
+create table expenses (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  data date not null,
+  descricao text not null,
+  valor numeric(10,2) not null,
+  categoria text,
+  created_at timestamptz not null default now()
+);
+
+create table recipes (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  nome text not null,
+  maoobra numeric(10,2) not null default 0,
+  margem numeric(6,2) not null default 100,
+  itens jsonb not null default '[]',
+  created_at timestamptz not null default now()
+);
+
+create index on orders (entrega);
+create index on expenses (data);
+
+-- Segurança: cada usuário só enxerga e altera as próprias linhas.
+alter table clients  enable row level security;
+alter table orders   enable row level security;
+alter table expenses enable row level security;
+alter table recipes  enable row level security;
+
+create policy "somente o dono" on clients  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "somente o dono" on orders   for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "somente o dono" on expenses for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "somente o dono" on recipes  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
