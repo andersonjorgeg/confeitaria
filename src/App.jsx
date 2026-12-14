@@ -99,12 +99,14 @@ function Sheet({ title, onClose, children }) {
 }
 
 const listaDe = (v) => (v || '').split(' + ').filter(Boolean)
+const strn = (n) => (n == null ? '' : String(n).replace('.', ','))
 const r2 = (n) => Math.round(n * 100) / 100
 // adicionais ficam gravados como "Topo simples=10 + Topo de bolo 3D=80" (preço por encomenda)
 const adicionaisDe = (v) =>
   listaDe(v).map((x) => {
     const i = x.lastIndexOf('=')
-    return i < 0 ? { nome: x, preco: null } : { nome: x.slice(0, i), preco: num(x.slice(i + 1)) }
+    const t = i < 0 ? '' : x.slice(i + 1).trim()
+    return { nome: i < 0 ? x : x.slice(0, i), preco: t === '' ? null : num(t), legado: i < 0 }
   })
 const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR')
 const nomeCliente = (id) => data.clients.find((c) => c.id === id)?.nome
@@ -180,13 +182,18 @@ function mensagem(o, c) {
   const l = [`Olá, ${(c.nome || '').split(' ')[0]}! Aqui é da Niques Cake. Confirmando a sua encomenda:`, '']
   if (itens) l.push(`Pedido: ${itens}`)
   if (o.adicionais) {
-    const txt = adicionaisDe(o.adicionais).map((a) => (a.preco ? `${a.nome} (${brl(a.preco)})` : a.nome))
+    const txt = adicionaisDe(o.adicionais).map((a) =>
+      a.preco === 0 ? `${a.nome} (cortesia)` : a.preco ? `${a.nome} (${brl(a.preco)})` : a.nome,
+    )
     l.push(`Adicionais: ${txt.join(', ')}`)
   }
   if (o.descricao) l.push(`Detalhes: ${o.descricao}`)
   if (o.itens?.length) {
     l.push('Itens:')
-    o.itens.forEach((i) => l.push(`- ${i.qtd}x ${i.nome}${i.detalhe ? ` (${i.detalhe})` : ''}: ${brl(i.qtd * i.preco)}`))
+    o.itens.forEach((i) => {
+      const valor = i.preco == null ? '' : `: ${i.preco === 0 ? 'cortesia' : brl(i.qtd * i.preco)}`
+      l.push(`- ${i.qtd}x ${i.nome}${i.detalhe ? ` (${i.detalhe})` : ''}${valor}`)
+    })
   }
   if (o.obs) l.push(`Observações: ${o.obs}`)
   const hora = o.horario ? ` às ${o.horario.slice(0, 5)}` : ''
@@ -247,12 +254,16 @@ function OrderForm({ o, done }) {
     Object.fromEntries(
       adicionaisDe(o.adicionais).map((a) => [
         a.nome,
-        str(a.preco ?? data.menu_items.find((m) => m.tipo === 'adicional' && m.nome === a.nome)?.preco),
+        a.preco != null
+          ? strn(a.preco)
+          : a.legado // gravado antes de existir preço por encomenda: usa o do cardápio
+            ? str(data.menu_items.find((m) => m.tipo === 'adicional' && m.nome === a.nome)?.preco)
+            : '',
       ]),
     ),
   )
   const [linhas, setLinhas] = useState(() =>
-    (o.itens || []).map((i) => ({ nome: i.nome, qtd: String(i.qtd), preco: str(i.preco), detalhe: i.detalhe || '' })),
+    (o.itens || []).map((i) => ({ nome: i.nome, qtd: String(i.qtd), preco: strn(i.preco), detalhe: i.detalhe || '' })),
   )
   const tamRef = useRef()
   const [rec1, rec2] = listaDe(o.recheio)
@@ -338,11 +349,11 @@ function OrderForm({ o, done }) {
     // só envia quando há algo (ou havia), assim funciona mesmo antes de a coluna existir no banco
     const itens = linhas
       .filter((l) => l.nome.trim())
-      .map((l) => ({ nome: l.nome.trim(), qtd: num(l.qtd), preco: num(l.preco), detalhe: l.detalhe.trim() }))
+      .map((l) => ({ nome: l.nome.trim(), qtd: num(l.qtd), preco: l.preco.trim() === '' ? null : num(l.preco), detalhe: l.detalhe.trim() }))
     if (itens.length || o.itens?.length) row.itens = itens
     if (f.horario || o.horario) row.horario = f.horario
     if (Object.keys(adic).length || o.adicionais) {
-      row.adicionais = Object.entries(adic).map(([n, p]) => `${n}=${r2(num(p))}`).join(' + ')
+      row.adicionais = Object.entries(adic).map(([n, p]) => `${n}=${p.trim() === '' ? '' : r2(num(p))}`).join(' + ')
     }
     const r = await save('orders', row)
     if (!r) return
