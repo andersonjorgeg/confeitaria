@@ -29,14 +29,17 @@ const mesExtenso = (ym) =>
 
 function Top({ title, action, onAction }) {
   return (
-    <header className="top">
-      <h1>{title}</h1>
-      {action && (
-        <button type="button" className="btn-top" onClick={onAction}>
-          {action}
-        </button>
-      )}
-    </header>
+    <>
+      <header className="top">
+        <span className="marca">Niques Cake</span>
+        {action && (
+          <button type="button" className="btn-top" onClick={onAction}>
+            {action}
+          </button>
+        )}
+      </header>
+      {title && <h1 className="titulo">{title}</h1>}
+    </>
   )
 }
 
@@ -577,7 +580,7 @@ function Login() {
 
 const Aviso = ({ children }) => (
   <>
-    <Top title="Ateliê de bolos" />
+    <Top />
     <main><p className="vazio">{children}</p></main>
   </>
 )

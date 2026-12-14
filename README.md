@@ -1,4 +1,4 @@
-# Ateliê de bolos
+# Niques Cake
 
 App para gerenciar encomendas, clientes, receitas (custo e preço) e caixa de um negócio de bolos decorados.
 Feito para celular. React + Vite + Supabase (banco e login).
