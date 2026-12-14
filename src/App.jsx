@@ -99,6 +99,13 @@ function Sheet({ title, onClose, children }) {
 }
 
 const listaDe = (v) => (v || '').split(' + ').filter(Boolean)
+const r2 = (n) => Math.round(n * 100) / 100
+// adicionais ficam gravados como "Topo simples=10 + Topo de bolo 3D=80" (preço por encomenda)
+const adicionaisDe = (v) =>
+  listaDe(v).map((x) => {
+    const i = x.lastIndexOf('=')
+    return i < 0 ? { nome: x, preco: null } : { nome: x.slice(0, i), preco: num(x.slice(i + 1)) }
+  })
 const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR')
 const nomeCliente = (id) => data.clients.find((c) => c.id === id)?.nome
 const comCliente = (o) => ({ ...o, cliente: nomeCliente(o.client_id) })
@@ -172,7 +179,10 @@ function mensagem(o, c) {
   const falta = o.valor - o.sinal
   const l = [`Olá, ${(c.nome || '').split(' ')[0]}! Aqui é da Niques Cake. Confirmando a sua encomenda:`, '']
   if (itens) l.push(`Pedido: ${itens}`)
-  if (o.adicionais) l.push(`Adicionais: ${listaDe(o.adicionais).join(', ')}`)
+  if (o.adicionais) {
+    const txt = adicionaisDe(o.adicionais).map((a) => (a.preco ? `${a.nome} (${brl(a.preco)})` : a.nome))
+    l.push(`Adicionais: ${txt.join(', ')}`)
+  }
   if (o.descricao) l.push(`Detalhes: ${o.descricao}`)
   l.push(`Entrega: ${o.entrega.split('-').reverse().join('/')}`, `Valor: ${brl(o.valor)}`)
   if (o.sinal > 0) {
@@ -226,7 +236,15 @@ function OrderForm({ o, done }) {
   const [sinal, setSinal] = useState(str(o.sinal))
   const [salvo, setSalvo] = useState(null)
   const [novo, setNovo] = useState('')
-  const [adic, setAdic] = useState(listaDe(o.adicionais))
+  // adic: { nome: 'preço digitado' } dos adicionais marcados nesta encomenda
+  const [adic, setAdic] = useState(() =>
+    Object.fromEntries(
+      adicionaisDe(o.adicionais).map((a) => [
+        a.nome,
+        str(a.preco ?? data.menu_items.find((m) => m.tipo === 'adicional' && m.nome === a.nome)?.preco),
+      ]),
+    ),
+  )
   const tamRef = useRef()
   const [rec1, rec2] = listaDe(o.recheio)
   const menu = data.menu_items
@@ -234,19 +252,36 @@ function OrderForm({ o, done }) {
   const massas = menu.filter((m) => m.tipo === 'massa')
   const recheios = menu.filter((m) => m.tipo.startsWith('recheio'))
   const adicionais = menu.filter((m) => m.tipo === 'adicional')
-  // valor sugerido = preço do tamanho + preço dos adicionais marcados (sinal = 50%)
-  function sugerir(tamanho, marcados) {
+  const somaExtras = (mapa) => Object.values(mapa).reduce((t, p) => t + num(p), 0)
+  // escolheu o tamanho: valor = preço do tamanho + adicionais marcados; sinal = 50%
+  function sugerir(tamanho, mapa) {
     const base = tamanhos.find((x) => x.nome === tamanho)
     if (base?.preco == null) return
-    const extras = adicionais.filter((a) => marcados.includes(a.nome) && a.preco != null).reduce((t, a) => t + a.preco, 0)
-    setValor(str(base.preco + extras))
-    setSinal(str((base.preco + extras) / 2))
+    const total = r2(base.preco + somaExtras(mapa))
+    setValor(str(total))
+    setSinal(str(r2(total / 2)))
   }
   const escolherTamanho = (e) => sugerir(e.target.value, adic)
-  function alternar(nome) {
-    const prox = adic.includes(nome) ? adic.filter((x) => x !== nome) : [...adic, nome]
-    setAdic(prox)
-    sugerir(tamRef.current?.value ?? '', prox)
+  // mexeu num adicional: soma/subtrai a diferença no valor atual (mantém ajustes manuais)
+  function ajustar(delta) {
+    const novo = r2(num(valor) + delta)
+    setValor(str(novo))
+    setSinal(str(r2(novo / 2)))
+  }
+  function alternar(a) {
+    if (a.nome in adic) {
+      const { [a.nome]: preco, ...resto } = adic
+      setAdic(resto)
+      ajustar(-num(preco))
+    } else {
+      const preco = str(a.preco ?? 0)
+      setAdic({ ...adic, [a.nome]: preco })
+      ajustar(num(preco))
+    }
+  }
+  function mudarPreco(nome, v) {
+    ajustar(num(v) - num(adic[nome]))
+    setAdic({ ...adic, [nome]: v })
   }
 
   const norm = (v) => v.toLowerCase().replace(/bolo|\s|\./g, '')
@@ -277,7 +312,9 @@ function OrderForm({ o, done }) {
       tamanho: f.tamanho, valor: num(f.valor), sinal: num(f.sinal), status: f.status, obs: f.obs,
     }
     // só envia quando há algo (ou havia), assim funciona mesmo antes de a coluna existir no banco
-    if (adic.length || o.adicionais) row.adicionais = adic.join(' + ')
+    if (Object.keys(adic).length || o.adicionais) {
+      row.adicionais = Object.entries(adic).map(([n, p]) => `${n}=${r2(num(p))}`).join(' + ')
+    }
     const r = await save('orders', row)
     if (!r) return
     if (o.id) done()
@@ -346,11 +383,24 @@ function OrderForm({ o, done }) {
         <fieldset>
           <legend>Adicionais e topo</legend>
           {adicionais.map((a) => (
-            <label key={a.id} className="check">
-              <input type="checkbox" checked={adic.includes(a.nome)} onChange={() => alternar(a.nome)} />
-              <span>{a.nome}{a.detalhe ? ` (${a.detalhe})` : ''}</span>
-              <span className="mute">{a.preco != null ? brl(a.preco) : 'consultar'}</span>
-            </label>
+            <div key={a.id} className="check">
+              <label className="check-nome">
+                <input type="checkbox" checked={a.nome in adic} onChange={() => alternar(a)} />
+                <span>{a.nome}{a.detalhe ? ` (${a.detalhe})` : ''}</span>
+              </label>
+              {a.nome in adic ? (
+                <input
+                  className="preco"
+                  inputMode="decimal"
+                  placeholder="R$"
+                  aria-label={`Preço de ${a.nome} nesta encomenda`}
+                  value={adic[a.nome]}
+                  onChange={(e) => mudarPreco(a.nome, e.target.value)}
+                />
+              ) : (
+                <span className="mute">{a.preco != null ? brl(a.preco) : 'consultar'}</span>
+              )}
+            </div>
           ))}
         </fieldset>
       )}
@@ -432,7 +482,7 @@ function Agenda() {
                 <strong>{o.cliente || 'Sem cliente'}</strong>
                 {o.descricao && <span>{o.descricao}</span>}
                 <span className="mute">{[[o.sabor, listaDe(o.recheio).join(' e ')].filter(Boolean).join(' com '), o.tamanho].filter(Boolean).join(', ')}</span>
-                {o.adicionais && <span className="mute">+ {listaDe(o.adicionais).join(', ')}</span>}
+                {o.adicionais && <span className="mute">+ {adicionaisDe(o.adicionais).map((a) => a.nome).join(', ')}</span>}
                 <span className={'st st-' + o.status}>{statusNome[o.status]}</span>
               </span>
               <span className="dir">
