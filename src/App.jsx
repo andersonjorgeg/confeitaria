@@ -142,7 +142,7 @@ function OrderForm({ o, done }) {
       if (!c) return
       cid = c.id
     }
-    if (!cid) return setErr('Escolha uma cliente ou digite o nome de uma nova.')
+    if (!cid) return setErr('Escolha um cliente ou digite o nome de um novo.')
     const row = {
       id: o.id, client_id: cid, entrega: f.entrega, descricao: f.descricao, sabor: f.sabor, recheio: f.recheio,
       tamanho: f.tamanho, valor: num(f.valor), sinal: num(f.sinal), status: f.status, obs: f.obs,
@@ -165,7 +165,7 @@ function OrderForm({ o, done }) {
       </label>
       {!o.id && (
         <label>
-          Ou nome de uma cliente nova
+          Ou digite o nome de um novo cliente
           <input name="novo" autoComplete="off" />
         </label>
       )}
@@ -314,7 +314,7 @@ function ClientForm({ c, n, done }) {
       {c.id && n === 0 && (
         <Apagar label="Excluir cliente" onConfirm={async () => (await remove('clients', c.id)) && done()} />
       )}
-      {c.id && n > 0 && <p className="mute">Esta cliente tem encomendas, por isso não pode ser excluída.</p>}
+      {c.id && n > 0 && <p className="mute">Este cliente tem encomendas, por isso não pode ser excluído.</p>}
     </form>
   )
 }
@@ -329,9 +329,9 @@ function Clientes() {
     .sort(porNome)
   return (
     <>
-      <Top title="Clientes" action="Nova cliente" onAction={() => setSheet({})} />
+      <Top title="Clientes" action="Novo cliente" onAction={() => setSheet({})} />
       <main>
-        {rows.length === 0 && <Vazio>Nenhuma cliente cadastrada. Toque em Nova cliente para começar.</Vazio>}
+        {rows.length === 0 && <Vazio>Nenhum cliente cadastrado. Toque em Novo cliente para começar.</Vazio>}
         {rows.map((c) => {
           const tel = (c.telefone || '').replace(/\D/g, '')
           return (
@@ -352,7 +352,7 @@ function Clientes() {
         })}
       </main>
       {sheet && (
-        <Sheet title={sheet.id ? 'Editar cliente' : 'Nova cliente'} onClose={() => setSheet(null)}>
+        <Sheet title={sheet.id ? 'Editar cliente' : 'Novo cliente'} onClose={() => setSheet(null)}>
           <ClientForm c={sheet} n={sheet.n ?? 0} done={() => setSheet(null)} />
         </Sheet>
       )}
