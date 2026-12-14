@@ -166,3 +166,6 @@ a.btn { text-decoration: none; }
 .pergunta::backdrop { background: rgba(59, 29, 50, 0.55); }
 .pergunta h2 { font-size: 22px; }
 .pergunta p { margin: 6px 0 18px; color: var(--mute); }
+
+.form .check { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 10px; font-weight: 400; font-size: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.form input[type='checkbox'] { width: 24px; height: 24px; min-height: 0; padding: 0; accent-color: var(--berry); }

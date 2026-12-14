@@ -17,6 +17,7 @@ create table orders (
   descricao text,
   sabor text,
   recheio text,
+  adicionais text,
   tamanho text,
   valor numeric(10,2) not null default 0,
   sinal numeric(10,2) not null default 0,

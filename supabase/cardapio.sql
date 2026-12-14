@@ -15,3 +15,4 @@ create policy "somente o dono" on menu_items for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 alter table orders add column if not exists recheio text;
+alter table orders add column if not exists adicionais text;

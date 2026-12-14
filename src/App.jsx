@@ -98,6 +98,7 @@ function Sheet({ title, onClose, children }) {
   )
 }
 
+const listaDe = (v) => (v || '').split(' + ').filter(Boolean)
 const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR')
 const nomeCliente = (id) => data.clients.find((c) => c.id === id)?.nome
 const comCliente = (o) => ({ ...o, cliente: nomeCliente(o.client_id) })
@@ -160,12 +161,18 @@ const waLink = (tel, msg) => {
 }
 
 function mensagem(o, c) {
-  const itens = [o.tamanho, o.sabor && `massa ${o.sabor.toLowerCase()}`, o.recheio && `recheio ${o.recheio.toLowerCase()}`]
+  const rs = listaDe(o.recheio)
+  const itens = [
+    o.tamanho,
+    o.sabor && `massa ${o.sabor.toLowerCase()}`,
+    rs.length && `${rs.length > 1 ? 'recheios' : 'recheio'} ${rs.join(' e ').toLowerCase()}`,
+  ]
     .filter(Boolean)
     .join(', ')
   const falta = o.valor - o.sinal
   const l = [`Olá, ${(c.nome || '').split(' ')[0]}! Aqui é da Niques Cake. Confirmando a sua encomenda:`, '']
   if (itens) l.push(`Pedido: ${itens}`)
+  if (o.adicionais) l.push(`Adicionais: ${listaDe(o.adicionais).join(', ')}`)
   if (o.descricao) l.push(`Detalhes: ${o.descricao}`)
   l.push(`Entrega: ${o.entrega.split('-').reverse().join('/')}`, `Valor: ${brl(o.valor)}`)
   if (o.sinal > 0) {
@@ -219,16 +226,27 @@ function OrderForm({ o, done }) {
   const [sinal, setSinal] = useState(str(o.sinal))
   const [salvo, setSalvo] = useState(null)
   const [novo, setNovo] = useState('')
+  const [adic, setAdic] = useState(listaDe(o.adicionais))
+  const tamRef = useRef()
+  const [rec1, rec2] = listaDe(o.recheio)
   const menu = data.menu_items
   const tamanhos = menu.filter((m) => m.tipo === 'tamanho')
   const massas = menu.filter((m) => m.tipo === 'massa')
   const recheios = menu.filter((m) => m.tipo.startsWith('recheio'))
-  function escolherTamanho(e) {
-    const t = tamanhos.find((x) => x.nome === e.target.value)
-    if (t && t.preco != null) {
-      setValor(str(t.preco))
-      setSinal(str(t.preco / 2))
-    }
+  const adicionais = menu.filter((m) => m.tipo === 'adicional')
+  // valor sugerido = preço do tamanho + preço dos adicionais marcados (sinal = 50%)
+  function sugerir(tamanho, marcados) {
+    const base = tamanhos.find((x) => x.nome === tamanho)
+    if (base?.preco == null) return
+    const extras = adicionais.filter((a) => marcados.includes(a.nome) && a.preco != null).reduce((t, a) => t + a.preco, 0)
+    setValor(str(base.preco + extras))
+    setSinal(str((base.preco + extras) / 2))
+  }
+  const escolherTamanho = (e) => sugerir(e.target.value, adic)
+  function alternar(nome) {
+    const prox = adic.includes(nome) ? adic.filter((x) => x !== nome) : [...adic, nome]
+    setAdic(prox)
+    sugerir(tamRef.current?.value ?? '', prox)
   }
 
   const norm = (v) => v.toLowerCase().replace(/bolo|\s|\./g, '')
@@ -254,9 +272,12 @@ function OrderForm({ o, done }) {
     }
     if (!cid) return setErr('Escolha um cliente ou digite o nome de um novo.')
     const row = {
-      id: o.id, client_id: cid, entrega: f.entrega, descricao: f.descricao, sabor: f.sabor, recheio: f.recheio,
+      id: o.id, client_id: cid, entrega: f.entrega, descricao: f.descricao, sabor: f.sabor,
+      recheio: [f.recheio, f.recheio2].map((x) => x.trim()).filter(Boolean).join(' + '),
       tamanho: f.tamanho, valor: num(f.valor), sinal: num(f.sinal), status: f.status, obs: f.obs,
     }
+    // só envia quando há algo (ou havia), assim funciona mesmo antes de a coluna existir no banco
+    if (adic.length || o.adicionais) row.adicionais = adic.join(' + ')
     const r = await save('orders', row)
     if (!r) return
     if (o.id) done()
@@ -300,23 +321,39 @@ function OrderForm({ o, done }) {
       </label>
       <label>
         Tamanho
-        <input name="tamanho" list="dl-tamanho" autoComplete="off" defaultValue={o.tamanho ?? ''} onChange={escolherTamanho} onBlur={ajustarTamanho} />
+        <input name="tamanho" ref={tamRef} list="dl-tamanho" autoComplete="off" defaultValue={o.tamanho ?? ''} onChange={escolherTamanho} onBlur={ajustarTamanho} />
         <datalist id="dl-tamanho">
           {tamanhos.map((t) => <option key={t.id} value={t.nome} label={t.detalhe || ''} />)}
         </datalist>
       </label>
+      <label>
+        Massa
+        <input name="sabor" list="dl-massa" autoComplete="off" defaultValue={o.sabor ?? ''} />
+        <datalist id="dl-massa">{massas.map((m) => <option key={m.id} value={m.nome} />)}</datalist>
+      </label>
       <div className="duas">
         <label>
-          Massa
-          <input name="sabor" list="dl-massa" autoComplete="off" defaultValue={o.sabor ?? ''} />
-          <datalist id="dl-massa">{massas.map((m) => <option key={m.id} value={m.nome} />)}</datalist>
+          Recheio
+          <input name="recheio" list="dl-recheio" autoComplete="off" defaultValue={rec1 ?? ''} />
         </label>
         <label>
-          Recheio
-          <input name="recheio" list="dl-recheio" autoComplete="off" defaultValue={o.recheio ?? ''} />
-          <datalist id="dl-recheio">{recheios.map((m) => <option key={m.id} value={m.nome} />)}</datalist>
+          Recheio 2 (opcional)
+          <input name="recheio2" list="dl-recheio" autoComplete="off" defaultValue={rec2 ?? ''} />
         </label>
+        <datalist id="dl-recheio">{recheios.map((m) => <option key={m.id} value={m.nome} />)}</datalist>
       </div>
+      {adicionais.length > 0 && (
+        <fieldset>
+          <legend>Adicionais e topo</legend>
+          {adicionais.map((a) => (
+            <label key={a.id} className="check">
+              <input type="checkbox" checked={adic.includes(a.nome)} onChange={() => alternar(a.nome)} />
+              <span>{a.nome}{a.detalhe ? ` (${a.detalhe})` : ''}</span>
+              <span className="mute">{a.preco != null ? brl(a.preco) : 'consultar'}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div className="duas">
         <label>
           Valor total (R$)
@@ -394,7 +431,8 @@ function Agenda() {
               <span className="meio">
                 <strong>{o.cliente || 'Sem cliente'}</strong>
                 {o.descricao && <span>{o.descricao}</span>}
-                <span className="mute">{[[o.sabor, o.recheio].filter(Boolean).join(' com '), o.tamanho].filter(Boolean).join(', ')}</span>
+                <span className="mute">{[[o.sabor, listaDe(o.recheio).join(' e ')].filter(Boolean).join(' com '), o.tamanho].filter(Boolean).join(', ')}</span>
+                {o.adicionais && <span className="mute">+ {listaDe(o.adicionais).join(', ')}</span>}
                 <span className={'st st-' + o.status}>{statusNome[o.status]}</span>
               </span>
               <span className="dir">
