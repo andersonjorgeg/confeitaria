@@ -184,7 +184,13 @@ function mensagem(o, c) {
     l.push(`Adicionais: ${txt.join(', ')}`)
   }
   if (o.descricao) l.push(`Detalhes: ${o.descricao}`)
-  l.push(`Entrega: ${o.entrega.split('-').reverse().join('/')}`, `Valor: ${brl(o.valor)}`)
+  if (o.itens?.length) {
+    l.push('Itens:')
+    o.itens.forEach((i) => l.push(`- ${i.qtd}x ${i.nome}${i.detalhe ? ` (${i.detalhe})` : ''}: ${brl(i.qtd * i.preco)}`))
+  }
+  if (o.obs) l.push(`Observações: ${o.obs}`)
+  const hora = o.horario ? ` às ${o.horario.slice(0, 5)}` : ''
+  l.push(`Entrega: ${o.entrega.split('-').reverse().join('/')}${hora}`, `Valor: ${brl(o.valor)}`)
   if (o.sinal > 0) {
     l.push(`Sinal pago: ${brl(o.sinal)}`)
     if (falta > 0) l.push(`Falta pagar: ${brl(falta)}`)
@@ -245,6 +251,9 @@ function OrderForm({ o, done }) {
       ]),
     ),
   )
+  const [linhas, setLinhas] = useState(() =>
+    (o.itens || []).map((i) => ({ nome: i.nome, qtd: String(i.qtd), preco: str(i.preco), detalhe: i.detalhe || '' })),
+  )
   const tamRef = useRef()
   const [rec1, rec2] = listaDe(o.recheio)
   const menu = data.menu_items
@@ -252,7 +261,9 @@ function OrderForm({ o, done }) {
   const massas = menu.filter((m) => m.tipo === 'massa')
   const recheios = menu.filter((m) => m.tipo.startsWith('recheio'))
   const adicionais = menu.filter((m) => m.tipo === 'adicional')
-  const somaExtras = (mapa) => Object.values(mapa).reduce((t, p) => t + num(p), 0)
+  const itensMenu = menu.filter((m) => m.tipo === 'item')
+  const sub = (l) => r2(num(l.qtd) * num(l.preco))
+  const somaExtras = (mapa) => Object.values(mapa).reduce((t, p) => t + num(p), 0) + linhas.reduce((t, l) => t + sub(l), 0)
   // escolheu o tamanho: valor = preço do tamanho + adicionais marcados; sinal = 50%
   function sugerir(tamanho, mapa) {
     const base = tamanhos.find((x) => x.nome === tamanho)
@@ -278,6 +289,19 @@ function OrderForm({ o, done }) {
       setAdic({ ...adic, [a.nome]: preco })
       ajustar(num(preco))
     }
+  }
+  function mudarLinha(i, campo, v) {
+    const nova = { ...linhas[i], [campo]: v }
+    if (campo === 'nome') {
+      const m = itensMenu.find((x) => x.nome === v)
+      if (m && !nova.preco) nova.preco = str(m.preco)
+    }
+    ajustar(sub(nova) - sub(linhas[i]))
+    setLinhas(linhas.map((l, j) => (j === i ? nova : l)))
+  }
+  function tirarLinha(i) {
+    ajustar(-sub(linhas[i]))
+    setLinhas(linhas.filter((_, j) => j !== i))
   }
   function mudarPreco(nome, v) {
     ajustar(num(v) - num(adic[nome]))
@@ -312,6 +336,11 @@ function OrderForm({ o, done }) {
       tamanho: f.tamanho, valor: num(f.valor), sinal: num(f.sinal), status: f.status, obs: f.obs,
     }
     // só envia quando há algo (ou havia), assim funciona mesmo antes de a coluna existir no banco
+    const itens = linhas
+      .filter((l) => l.nome.trim())
+      .map((l) => ({ nome: l.nome.trim(), qtd: num(l.qtd), preco: num(l.preco), detalhe: l.detalhe.trim() }))
+    if (itens.length || o.itens?.length) row.itens = itens
+    if (f.horario || o.horario) row.horario = f.horario
     if (Object.keys(adic).length || o.adicionais) {
       row.adicionais = Object.entries(adic).map(([n, p]) => `${n}=${r2(num(p))}`).join(' + ')
     }
@@ -348,10 +377,16 @@ function OrderForm({ o, done }) {
           <input name="novo_tel" type="tel" inputMode="tel" required placeholder="21 99999-9999" />
         </label>
       )}
-      <label>
-        Data de entrega
-        <input type="date" name="entrega" required defaultValue={o.entrega ?? today()} />
-      </label>
+      <div className="duas">
+        <label>
+          Data de entrega
+          <input type="date" name="entrega" required defaultValue={o.entrega ?? today()} />
+        </label>
+        <label>
+          Horário
+          <input type="time" name="horario" defaultValue={o.horario ?? ''} />
+        </label>
+      </div>
       <label>
         O que é
         <input name="descricao" placeholder="Ex.: bolo de 2 andares, tema jardim" defaultValue={o.descricao ?? ''} />
@@ -404,6 +439,25 @@ function OrderForm({ o, done }) {
           ))}
         </fieldset>
       )}
+      <fieldset>
+        <legend>Doces e outros itens por unidade</legend>
+        {linhas.map((l, i) => (
+          <div key={i} className="linha-item">
+            <input aria-label="Item" list="dl-item" autoComplete="off" placeholder="Item (ex.: Cupcake)" value={l.nome} onChange={(e) => mudarLinha(i, 'nome', e.target.value)} />
+            <div className="tres">
+              <input aria-label="Quantidade" inputMode="numeric" placeholder="Qtd" value={l.qtd} onChange={(e) => mudarLinha(i, 'qtd', e.target.value)} />
+              <input aria-label="Preço de cada unidade" inputMode="decimal" placeholder="R$ cada" value={l.preco} onChange={(e) => mudarLinha(i, 'preco', e.target.value)} />
+              <output className="sub">{brl(sub(l))}</output>
+            </div>
+            <input aria-label="Detalhe do item" placeholder="Detalhe (sabor, forma, recheio)" value={l.detalhe} onChange={(e) => mudarLinha(i, 'detalhe', e.target.value)} />
+            <button type="button" className="link" onClick={() => tirarLinha(i)}>Remover item</button>
+          </div>
+        ))}
+        <datalist id="dl-item">{itensMenu.map((m) => <option key={m.id} value={m.nome} />)}</datalist>
+        <button type="button" className="link" onClick={() => setLinhas([...linhas, { nome: '', qtd: '', preco: '', detalhe: '' }])}>
+          Adicionar item
+        </button>
+      </fieldset>
       <div className="duas">
         <label>
           Valor total (R$)
@@ -476,12 +530,14 @@ function Agenda() {
               <span className={'data' + (atrasada ? ' atrasada' : '')}>
                 <b>{d.dia}</b>
                 <small>{d.sem} {d.mes}</small>
+                {o.horario && <small>{o.horario.slice(0, 5)}</small>}
                 {atrasada && <em>atrasada</em>}
               </span>
               <span className="meio">
                 <strong>{o.cliente || 'Sem cliente'}</strong>
                 {o.descricao && <span>{o.descricao}</span>}
                 <span className="mute">{[[o.sabor, listaDe(o.recheio).join(' e ')].filter(Boolean).join(' com '), o.tamanho].filter(Boolean).join(', ')}</span>
+                {o.itens?.length > 0 && <span className="mute">{o.itens.map((i) => `${i.qtd} ${i.nome}`).join(', ')}</span>}
                 {o.adicionais && <span className="mute">+ {adicionaisDe(o.adicionais).map((a) => a.nome).join(', ')}</span>}
                 <span className={'st st-' + o.status}>{statusNome[o.status]}</span>
               </span>
@@ -685,6 +741,7 @@ const TIPOS = [
   ['recheio_tradicional', 'Recheios tradicionais'],
   ['recheio_especial', 'Recheios especiais'],
   ['adicional', 'Adicionais e extras'],
+  ['item', 'Doces e itens por unidade'],
 ]
 const PADRAO = [
   ['tamanho', 'Bolo 13 cm', '7 a 10 fatias', 85],
@@ -707,6 +764,10 @@ const PADRAO = [
   ['adicional', 'Topo simples', '', 10],
   ['adicional', 'Adicionais de frutas', 'a partir de', 10],
   ['adicional', 'Topo de bolo 3D'],
+  ['item', 'Bolo na marmita', '', 4.5],
+  ['item', 'Brownie', '', 4.5],
+  ['item', 'Cupcake', '', 4],
+  ['item', 'Docinho', 'R$ 150,00 o cento', 1.5],
 ]
 
 function MenuForm({ m, done }) {
@@ -748,8 +809,8 @@ function MenuForm({ m, done }) {
 function Cardapio() {
   const [sheet, setSheet] = useState(null)
   const itens = data.menu_items
-  const carregar = () =>
-    saveMany('menu_items', PADRAO.map(([tipo, nome, detalhe = '', preco = null]) => ({ tipo, nome, detalhe, preco })))
+  const carregar = (tipo) =>
+    saveMany('menu_items', PADRAO.filter((p) => !tipo || p[0] === tipo).map(([tipo, nome, detalhe = '', preco = null]) => ({ tipo, nome, detalhe, preco })))
   return (
     <>
       <Top title="Cardápio" action="Novo item" onAction={() => setSheet({})} />
@@ -757,8 +818,14 @@ function Cardapio() {
         {itens.length === 0 && (
           <>
             <Vazio>Seu cardápio está vazio. Carregue a tabela de valores da Niques Cake e ajuste os preços quando precisar.</Vazio>
-            <div className="pad"><button className="btn" onClick={carregar}>Carregar tabela de valores</button></div>
+            <div className="pad"><button className="btn" onClick={() => carregar()}>Carregar tabela de valores</button></div>
           </>
+        )}
+        {itens.length > 0 && !itens.some((i) => i.tipo === 'item') && (
+          <div className="pad">
+            <p className="mute">Cadastre os doces e itens vendidos por unidade (cupcake, brownie, docinhos, bolo na marmita) para usar nas encomendas.</p>
+            <button className="btn" onClick={() => carregar('item')}>Carregar doces e itens por unidade</button>
+          </div>
         )}
         {TIPOS.map(([tipo, nome]) => {
           const lista = itens.filter((i) => i.tipo === tipo)
@@ -774,7 +841,7 @@ function Cardapio() {
                     {i.detalhe && <span className="mute">{i.detalhe}</span>}
                   </span>
                   <span className="dir">
-                    <b>{i.preco != null ? brl(i.preco) : tipo === 'adicional' ? 'Consultar' : ''}</b>
+                    <b>{i.preco != null ? brl(i.preco) + (tipo === 'item' ? ' un.' : '') : tipo === 'adicional' ? 'Consultar' : ''}</b>
                   </span>
                 </button>
               ))}

@@ -16,3 +16,10 @@ create policy "somente o dono" on menu_items for all to authenticated
 
 alter table orders add column if not exists recheio text;
 alter table orders add column if not exists adicionais text;
+
+-- itens por unidade (cupcake, brownie, docinhos...) e horário da encomenda
+alter table menu_items drop constraint if exists menu_items_tipo_check;
+alter table menu_items add constraint menu_items_tipo_check
+  check (tipo in ('tamanho','massa','recheio_tradicional','recheio_especial','adicional','item'));
+alter table orders add column if not exists itens jsonb not null default '[]';
+alter table orders add column if not exists horario text;

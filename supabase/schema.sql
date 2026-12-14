@@ -18,6 +18,8 @@ create table orders (
   sabor text,
   recheio text,
   adicionais text,
+  itens jsonb not null default '[]',
+  horario text,
   tamanho text,
   valor numeric(10,2) not null default 0,
   sinal numeric(10,2) not null default 0,
@@ -63,7 +65,7 @@ create policy "somente o dono" on recipes  for all to authenticated using (user_
 create table menu_items (
   id bigint generated always as identity primary key,
   user_id uuid not null default auth.uid() references auth.users on delete cascade,
-  tipo text not null check (tipo in ('tamanho','massa','recheio_tradicional','recheio_especial','adicional')),
+  tipo text not null check (tipo in ('tamanho','massa','recheio_tradicional','recheio_especial','adicional','item')),
   nome text not null,
   detalhe text,
   preco numeric(10,2),

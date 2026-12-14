@@ -171,3 +171,7 @@ a.btn { text-decoration: none; }
 .form .check-nome { display: flex; align-items: center; gap: 10px; font-weight: 400; font-size: 16px; flex: 1; }
 .form .check input.preco { width: 104px; min-height: 42px; text-align: right; }
 .form input[type='checkbox'] { width: 24px; height: 24px; min-height: 0; padding: 0; accent-color: var(--berry); }
+
+.linha-item { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; }
+.tres { display: grid; grid-template-columns: 1fr 1.2fr 1.2fr; gap: 8px; align-items: center; }
+.sub { text-align: right; font-weight: 700; }
