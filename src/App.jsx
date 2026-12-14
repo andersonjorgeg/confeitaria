@@ -1,0 +1,600 @@
+import { useEffect, useRef, useState } from 'react'
+import { q, run, lastId, exportBlob, importFile, onChange, notify } from './db'
+
+const STATUS = [
+  ['pedido', 'Pedido'],
+  ['producao', 'Em produção'],
+  ['pronto', 'Pronto'],
+  ['entregue', 'Entregue'],
+]
+const statusNome = Object.fromEntries(STATUS)
+const CATEGORIAS = ['Ingredientes', 'Embalagem', 'Gás e energia', 'Equipamento', 'Outros']
+
+const brl = (n) => (n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const num = (v) => Number(String(v ?? '').replace(',', '.')) || 0
+const str = (n) => (n ? String(n).replace('.', ',') : '')
+const today = () => {
+  const d = new Date()
+  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+}
+const partes = (iso) => {
+  const d = new Date(iso + 'T12:00')
+  const f = (o) => d.toLocaleDateString('pt-BR', o).replace('.', '')
+  return { dia: d.getDate(), sem: f({ weekday: 'short' }), mes: f({ month: 'short' }) }
+}
+const mesExtenso = (ym) =>
+  new Date(ym + '-15T12:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+
+/* ---------- peças comuns ---------- */
+
+function Top({ title, action, onAction }) {
+  return (
+    <header className="top">
+      <h1>{title}</h1>
+      {action && (
+        <button type="button" className="btn-top" onClick={onAction}>
+          {action}
+        </button>
+      )}
+    </header>
+  )
+}
+
+function Sheet({ title, onClose, children }) {
+  const ref = useRef()
+  useEffect(() => {
+    ref.current.showModal()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className="sheet"
+      onClose={onClose}
+      onClick={(e) => e.target === ref.current && ref.current.close()}
+    >
+      <div className="sheet-head">
+        <h2>{title}</h2>
+        <button type="button" className="link" onClick={() => ref.current.close()}>
+          Fechar
+        </button>
+      </div>
+      {children}
+    </dialog>
+  )
+}
+
+const Vazio = ({ children }) => <p className="vazio">{children}</p>
+
+function Apagar({ label, onConfirm }) {
+  return (
+    <button
+      type="button"
+      className="link perigo"
+      onClick={() => confirm('Tem certeza? Isso não pode ser desfeito.') && onConfirm()}
+    >
+      {label}
+    </button>
+  )
+}
+
+/* ---------- Encomendas ---------- */
+
+function OrderForm({ o, done }) {
+  const clientes = q('select id, nome from clients order by nome')
+  const [err, setErr] = useState('')
+
+  function salvar(e) {
+    e.preventDefault()
+    const f = Object.fromEntries(new FormData(e.target))
+    let cid = f.client_id || null
+    if (f.novo?.trim()) {
+      run('insert into clients(nome) values(?)', [f.novo.trim()])
+      cid = lastId()
+    }
+    if (!cid) return setErr('Escolha uma cliente ou digite o nome de uma nova.')
+    const v = [cid, f.entrega, f.descricao, f.sabor, f.tamanho, num(f.valor), num(f.sinal), f.status, f.obs]
+    if (o.id)
+      run(
+        'update orders set client_id=?,entrega=?,descricao=?,sabor=?,tamanho=?,valor=?,sinal=?,status=?,obs=? where id=?',
+        [...v, o.id],
+      )
+    else
+      run(
+        'insert into orders(client_id,entrega,descricao,sabor,tamanho,valor,sinal,status,obs) values(?,?,?,?,?,?,?,?,?)',
+        v,
+      )
+    done()
+  }
+
+  return (
+    <form onSubmit={salvar} className="form">
+      <label>
+        Cliente
+        <select name="client_id" defaultValue={o.client_id ?? ''}>
+          <option value="">Escolher…</option>
+          {clientes.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nome}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!o.id && (
+        <label>
+          Ou nome de uma cliente nova
+          <input name="novo" autoComplete="off" />
+        </label>
+      )}
+      <label>
+        Data de entrega
+        <input type="date" name="entrega" required defaultValue={o.entrega ?? today()} />
+      </label>
+      <label>
+        O que é
+        <input name="descricao" placeholder="Ex.: bolo de 2 andares, tema jardim" defaultValue={o.descricao ?? ''} />
+      </label>
+      <div className="duas">
+        <label>
+          Sabor
+          <input name="sabor" defaultValue={o.sabor ?? ''} />
+        </label>
+        <label>
+          Tamanho
+          <input name="tamanho" placeholder="20 cm, 30 fatias" defaultValue={o.tamanho ?? ''} />
+        </label>
+      </div>
+      <div className="duas">
+        <label>
+          Valor total (R$)
+          <input name="valor" inputMode="decimal" defaultValue={str(o.valor)} />
+        </label>
+        <label>
+          Sinal pago (R$)
+          <input name="sinal" inputMode="decimal" defaultValue={str(o.sinal)} />
+        </label>
+      </div>
+      <label>
+        Situação
+        <select name="status" defaultValue={o.status ?? 'pedido'}>
+          {STATUS.map(([k, n]) => (
+            <option key={k} value={k}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Observações
+        <textarea name="obs" rows="3" defaultValue={o.obs ?? ''} />
+      </label>
+      {err && <p className="erro" role="alert">{err}</p>}
+      <button className="btn">Salvar encomenda</button>
+      {o.id && <Apagar label="Excluir encomenda" onConfirm={() => { run('delete from orders where id=?', [o.id]); done() }} />}
+    </form>
+  )
+}
+
+function Agenda() {
+  const [aba, setAba] = useState('abertas')
+  const [sheet, setSheet] = useState(null)
+  const abertas = aba === 'abertas'
+  const rows = q(
+    `select o.*, c.nome cliente from orders o left join clients c on c.id=o.client_id
+     where (o.status='entregue')=? order by o.entrega`,
+    [abertas ? 0 : 1],
+  )
+  if (!abertas) rows.reverse()
+  const hoje = today()
+
+  return (
+    <>
+      <Top title="Encomendas" action="Nova encomenda" onAction={() => setSheet({})} />
+      <main>
+        <div className="seg" role="group" aria-label="Filtro">
+          <button aria-pressed={abertas} onClick={() => setAba('abertas')}>A entregar</button>
+          <button aria-pressed={!abertas} onClick={() => setAba('entregues')}>Entregues</button>
+        </div>
+        {rows.length === 0 && (
+          <Vazio>
+            {abertas
+              ? 'Nenhuma encomenda a entregar. Toque em Nova encomenda para registrar a primeira.'
+              : 'Ainda não há encomendas entregues.'}
+          </Vazio>
+        )}
+        {rows.map((o) => {
+          const d = partes(o.entrega)
+          const atrasada = abertas && o.entrega < hoje
+          const falta = o.valor - o.sinal
+          return (
+            <button key={o.id} className="row ordem" onClick={() => setSheet(o)}>
+              <span className={'data' + (atrasada ? ' atrasada' : '')}>
+                <b>{d.dia}</b>
+                <small>{d.sem} {d.mes}</small>
+                {atrasada && <em>atrasada</em>}
+              </span>
+              <span className="meio">
+                <strong>{o.cliente || 'Sem cliente'}</strong>
+                {o.descricao && <span>{o.descricao}</span>}
+                <span className="mute">{[o.sabor, o.tamanho].filter(Boolean).join(', ')}</span>
+                <span className={'st st-' + o.status}>{statusNome[o.status]}</span>
+              </span>
+              <span className="dir">
+                <b>{brl(o.valor)}</b>
+                {abertas && falta > 0 && <small>falta {brl(falta)}</small>}
+              </span>
+            </button>
+          )
+        })}
+      </main>
+      {sheet && (
+        <Sheet title={sheet.id ? 'Editar encomenda' : 'Nova encomenda'} onClose={() => setSheet(null)}>
+          <OrderForm o={sheet} done={() => setSheet(null)} />
+        </Sheet>
+      )}
+    </>
+  )
+}
+
+/* ---------- Clientes ---------- */
+
+function ClientForm({ c, n, done }) {
+  function salvar(e) {
+    e.preventDefault()
+    const f = Object.fromEntries(new FormData(e.target))
+    if (c.id) run('update clients set nome=?,telefone=?,obs=? where id=?', [f.nome, f.telefone, f.obs, c.id])
+    else run('insert into clients(nome,telefone,obs) values(?,?,?)', [f.nome, f.telefone, f.obs])
+    done()
+  }
+  return (
+    <form onSubmit={salvar} className="form">
+      <label>
+        Nome
+        <input name="nome" required defaultValue={c.nome ?? ''} />
+      </label>
+      <label>
+        Telefone com DDD
+        <input name="telefone" type="tel" defaultValue={c.telefone ?? ''} />
+      </label>
+      <label>
+        Observações
+        <textarea name="obs" rows="3" placeholder="Alergias, preferências, endereço…" defaultValue={c.obs ?? ''} />
+      </label>
+      <button className="btn">Salvar cliente</button>
+      {c.id && n === 0 && (
+        <Apagar label="Excluir cliente" onConfirm={() => { run('delete from clients where id=?', [c.id]); done() }} />
+      )}
+      {c.id && n > 0 && <p className="mute">Esta cliente tem encomendas, por isso não pode ser excluída.</p>}
+    </form>
+  )
+}
+
+function Clientes() {
+  const [sheet, setSheet] = useState(null)
+  const rows = q(
+    `select c.*, count(o.id) n, coalesce(sum(o.valor),0) total from clients c
+     left join orders o on o.client_id=c.id group by c.id order by c.nome`,
+  )
+  return (
+    <>
+      <Top title="Clientes" action="Nova cliente" onAction={() => setSheet({})} />
+      <main>
+        {rows.length === 0 && <Vazio>Nenhuma cliente cadastrada. Toque em Nova cliente para começar.</Vazio>}
+        {rows.map((c) => {
+          const tel = (c.telefone || '').replace(/\D/g, '')
+          return (
+            <div key={c.id} className="row cliente">
+              <button className="meio-btn" onClick={() => setSheet(c)}>
+                <strong>{c.nome}</strong>
+                <span className="mute">
+                  {c.n === 0 ? 'Sem encomendas' : `${c.n} ${c.n === 1 ? 'encomenda' : 'encomendas'}, ${brl(c.total)}`}
+                </span>
+              </button>
+              {tel.length >= 10 && (
+                <a className="link" href={`https://wa.me/55${tel}`} target="_blank" rel="noreferrer">
+                  WhatsApp
+                </a>
+              )}
+            </div>
+          )
+        })}
+      </main>
+      {sheet && (
+        <Sheet title={sheet.id ? 'Editar cliente' : 'Nova cliente'} onClose={() => setSheet(null)}>
+          <ClientForm c={sheet} n={sheet.n ?? 0} done={() => setSheet(null)} />
+        </Sheet>
+      )}
+    </>
+  )
+}
+
+/* ---------- Receitas e custos ---------- */
+
+function RecipeForm({ r, done }) {
+  const [nome, setNome] = useState(r.nome ?? '')
+  const [itens, setItens] = useState(r.id ? JSON.parse(r.itens) : [{ nome: '', custo: '' }])
+  const [mao, setMao] = useState(str(r.maoobra))
+  const [margem, setMargem] = useState(r.id ? str(r.margem) : '100')
+
+  const ingredientes = itens.reduce((s, i) => s + num(i.custo), 0)
+  const custo = ingredientes + num(mao)
+  const preco = custo * (1 + num(margem) / 100)
+  const setItem = (i, k, v) => setItens(itens.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
+
+  function salvar(e) {
+    e.preventDefault()
+    const v = [nome, num(mao), num(margem), JSON.stringify(itens.filter((i) => i.nome || i.custo))]
+    if (r.id) run('update recipes set nome=?,maoobra=?,margem=?,itens=? where id=?', [...v, r.id])
+    else run('insert into recipes(nome,maoobra,margem,itens) values(?,?,?,?)', v)
+    done()
+  }
+
+  return (
+    <form onSubmit={salvar} className="form">
+      <label>
+        Nome da receita
+        <input required value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Bolo de cenoura com brigadeiro" />
+      </label>
+      <fieldset>
+        <legend>Ingredientes e quanto custa cada um nesta receita</legend>
+        {itens.map((i, idx) => (
+          <div key={idx} className="item">
+            <input aria-label="Ingrediente" placeholder="Ingrediente" value={i.nome} onChange={(e) => setItem(idx, 'nome', e.target.value)} />
+            <input aria-label="Custo em reais" placeholder="R$" inputMode="decimal" value={i.custo} onChange={(e) => setItem(idx, 'custo', e.target.value)} />
+            <button type="button" className="link" aria-label="Remover ingrediente" onClick={() => setItens(itens.filter((_, j) => j !== idx))}>
+              Remover
+            </button>
+          </div>
+        ))}
+        <button type="button" className="link" onClick={() => setItens([...itens, { nome: '', custo: '' }])}>
+          Adicionar ingrediente
+        </button>
+      </fieldset>
+      <div className="duas">
+        <label>
+          Seu trabalho (R$)
+          <input inputMode="decimal" value={mao} onChange={(e) => setMao(e.target.value)} />
+        </label>
+        <label>
+          Lucro sobre o custo (%)
+          <input inputMode="decimal" value={margem} onChange={(e) => setMargem(e.target.value)} />
+        </label>
+      </div>
+      <dl className="resumo">
+        <div><dt>Ingredientes</dt><dd>{brl(ingredientes)}</dd></div>
+        <div><dt>Custo total</dt><dd>{brl(custo)}</dd></div>
+        <div className="destaque"><dt>Preço sugerido</dt><dd>{brl(preco)}</dd></div>
+      </dl>
+      <button className="btn">Salvar receita</button>
+      {r.id && <Apagar label="Excluir receita" onConfirm={() => { run('delete from recipes where id=?', [r.id]); done() }} />}
+    </form>
+  )
+}
+
+function Receitas() {
+  const [sheet, setSheet] = useState(null)
+  const rows = q('select * from recipes order by nome')
+  return (
+    <>
+      <Top title="Receitas" action="Nova receita" onAction={() => setSheet({})} />
+      <main>
+        {rows.length === 0 && (
+          <Vazio>Cadastre uma receita com o custo dos ingredientes e veja quanto cobrar por ela.</Vazio>
+        )}
+        {rows.map((r) => {
+          const ing = JSON.parse(r.itens).reduce((s, i) => s + num(i.custo), 0)
+          const custo = ing + r.maoobra
+          return (
+            <button key={r.id} className="row receita" onClick={() => setSheet(r)}>
+              <span className="meio">
+                <strong>{r.nome}</strong>
+                <span className="mute">Custo {brl(custo)}</span>
+              </span>
+              <span className="dir">
+                <b>{brl(custo * (1 + r.margem / 100))}</b>
+                <small>preço sugerido</small>
+              </span>
+            </button>
+          )
+        })}
+      </main>
+      {sheet && (
+        <Sheet title={sheet.id ? 'Editar receita' : 'Nova receita'} onClose={() => setSheet(null)}>
+          <RecipeForm r={sheet} done={() => setSheet(null)} />
+        </Sheet>
+      )}
+    </>
+  )
+}
+
+/* ---------- Caixa ---------- */
+
+function ExpenseForm({ g, done }) {
+  function salvar(e) {
+    e.preventDefault()
+    const f = Object.fromEntries(new FormData(e.target))
+    const v = [f.data, f.descricao, num(f.valor), f.categoria]
+    if (g.id) run('update expenses set data=?,descricao=?,valor=?,categoria=? where id=?', [...v, g.id])
+    else run('insert into expenses(data,descricao,valor,categoria) values(?,?,?,?)', v)
+    done()
+  }
+  return (
+    <form onSubmit={salvar} className="form">
+      <label>
+        O que foi comprado
+        <input name="descricao" required defaultValue={g.descricao ?? ''} placeholder="Chocolate, caixas, gás…" />
+      </label>
+      <div className="duas">
+        <label>
+          Valor (R$)
+          <input name="valor" required inputMode="decimal" defaultValue={str(g.valor)} />
+        </label>
+        <label>
+          Data
+          <input type="date" name="data" required defaultValue={g.data ?? today()} />
+        </label>
+      </div>
+      <label>
+        Tipo
+        <select name="categoria" defaultValue={g.categoria ?? 'Ingredientes'}>
+          {CATEGORIAS.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </label>
+      <button className="btn">Salvar gasto</button>
+      {g.id && <Apagar label="Excluir gasto" onConfirm={() => { run('delete from expenses where id=?', [g.id]); done() }} />}
+    </form>
+  )
+}
+
+function Backup() {
+  const ult = Number(localStorage.getItem('copia'))
+  async function restaurar(e) {
+    const file = e.target.files[0]
+    e.target.value = ''
+    if (!file) return
+    if (!confirm('Restaurar substitui TODOS os dados atuais pelos da cópia. Continuar?')) return
+    try {
+      await importFile(file)
+      alert('Cópia restaurada.')
+    } catch {
+      alert('Este arquivo não parece ser uma cópia do aplicativo.')
+    }
+  }
+  function salvar() {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(exportBlob())
+    a.download = `atelie-${today()}.sqlite`
+    a.click()
+    URL.revokeObjectURL(a.href)
+    localStorage.setItem('copia', String(Date.now()))
+    notify()
+  }
+  return (
+    <section className="backup">
+      <h2>Cópia de segurança</h2>
+      <p className="mute">
+        Os dados ficam guardados só neste aparelho. Guarde a cópia no Google Drive ou mande para você mesma no WhatsApp.
+        {ult ? ` Última cópia: ${new Date(ult).toLocaleDateString('pt-BR')}.` : ' Você ainda não fez nenhuma cópia.'}
+      </p>
+      <div className="duas">
+        <button className="btn" onClick={salvar}>Salvar cópia</button>
+        <label className="btn ghost">
+          Restaurar cópia
+          <input type="file" accept=".sqlite,.db" hidden onChange={restaurar} />
+        </label>
+      </div>
+    </section>
+  )
+}
+
+function Caixa() {
+  const [mes, setMes] = useState(today().slice(0, 7))
+  const [sheet, setSheet] = useState(null)
+  const pedidos = q(
+    `select o.*, c.nome cliente from orders o left join clients c on c.id=o.client_id
+     where substr(o.entrega,1,7)=?`,
+    [mes],
+  )
+  const gastos = q('select * from expenses where substr(data,1,7)=?', [mes])
+  const recebido = (o) => (o.status === 'entregue' ? o.valor : o.sinal)
+
+  const entradas = pedidos
+    .filter((o) => recebido(o) > 0)
+    .map((o) => ({
+      k: 'o' + o.id,
+      data: o.entrega,
+      texto: o.cliente || 'Sem cliente',
+      sub: o.status === 'entregue' ? 'Encomenda entregue' : 'Sinal recebido',
+      valor: recebido(o),
+    }))
+  const saidas = gastos.map((g) => ({ k: 'g' + g.id, data: g.data, texto: g.descricao, sub: g.categoria, valor: -g.valor, g }))
+  const lista = [...entradas, ...saidas].sort((a, b) => b.data.localeCompare(a.data))
+
+  const totalEntra = entradas.reduce((s, e) => s + e.valor, 0)
+  const totalSai = gastos.reduce((s, g) => s + g.valor, 0)
+  const aReceber = pedidos.filter((o) => o.status !== 'entregue').reduce((s, o) => s + (o.valor - o.sinal), 0)
+
+  return (
+    <>
+      <Top title="Caixa" action="Novo gasto" onAction={() => setSheet({})} />
+      <main>
+        <label className="mes">
+          Mês
+          <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} />
+        </label>
+        <dl className="resumo">
+          <div><dt>Recebido em {mesExtenso(mes)}</dt><dd>{brl(totalEntra)}</dd></div>
+          <div><dt>Gastos</dt><dd>{brl(totalSai)}</dd></div>
+          <div className="destaque"><dt>Sobrou</dt><dd>{brl(totalEntra - totalSai)}</dd></div>
+          <div><dt>Ainda a receber das encomendas do mês</dt><dd>{brl(aReceber)}</dd></div>
+        </dl>
+        {lista.length === 0 && <Vazio>Nada neste mês ainda. Registre um gasto ou uma encomenda para ver o movimento.</Vazio>}
+        {lista.map((l) => {
+          const d = partes(l.data)
+          const corpo = (
+            <>
+              <span className="data pequena"><b>{d.dia}</b><small>{d.mes}</small></span>
+              <span className="meio">
+                <strong>{l.texto}</strong>
+                <span className="mute">{l.sub}</span>
+              </span>
+              <span className={'dir ' + (l.valor < 0 ? 'sai' : 'entra')}>
+                <b>{l.valor < 0 ? '−' : '+'} {brl(Math.abs(l.valor))}</b>
+              </span>
+            </>
+          )
+          return l.g ? (
+            <button key={l.k} className="row mov" onClick={() => setSheet(l.g)}>{corpo}</button>
+          ) : (
+            <div key={l.k} className="row mov">{corpo}</div>
+          )
+        })}
+        <Backup />
+      </main>
+      {sheet && (
+        <Sheet title={sheet.id ? 'Editar gasto' : 'Novo gasto'} onClose={() => setSheet(null)}>
+          <ExpenseForm g={sheet} done={() => setSheet(null)} />
+        </Sheet>
+      )}
+    </>
+  )
+}
+
+/* ---------- App ---------- */
+
+const ABAS = [
+  ['agenda', 'Encomendas', Agenda],
+  ['clientes', 'Clientes', Clientes],
+  ['receitas', 'Receitas', Receitas],
+  ['caixa', 'Caixa', Caixa],
+]
+
+export default function App() {
+  const [aba, setAba] = useState('agenda')
+  const [, bump] = useState(0)
+  useEffect(() => onChange(() => bump((n) => n + 1)), [])
+  const Tela = ABAS.find((a) => a[0] === aba)[2]
+
+  const ult = Number(localStorage.getItem('copia'))
+  const dias = ult ? (Date.now() - ult) / 864e5 : Infinity
+  const avisar = dias > 7 && q('select count(*) n from orders')[0].n > 0 && aba !== 'caixa'
+
+  return (
+    <>
+      <Tela />
+      {avisar && (
+        <button className="aviso" onClick={() => setAba('caixa')}>
+          {ult ? 'Faz mais de 7 dias da última cópia.' : 'Você ainda não fez cópia de segurança.'} Toque para salvar.
+        </button>
+      )}
+      <nav className="nav" aria-label="Seções">
+        {ABAS.map(([k, nome]) => (
+          <button key={k} aria-current={aba === k ? 'page' : undefined} onClick={() => setAba(k)}>
+            {nome}
+          </button>
+        ))}
+      </nav>
+    </>
+  )
+}
