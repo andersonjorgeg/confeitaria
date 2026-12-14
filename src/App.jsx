@@ -586,7 +586,7 @@ export default function App() {
   const [aba, setAba] = useState('agenda')
   const [estado, setEstado] = useState(configured ? 'carregando' : 'sem-config')
   const [, bump] = useState(0)
-  const uid = useRef(null)
+  const uid = useRef(undefined)
 
   useEffect(() => onChange(() => bump((n) => n + 1)), [])
 
