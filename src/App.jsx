@@ -11,6 +11,7 @@ const statusNome = Object.fromEntries(STATUS)
 const CATEGORIAS = ['Ingredientes', 'Embalagem', 'Gás e energia', 'Equipamento', 'Outros']
 
 const brl = (n) => (n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const digitos = (v) => String(v ?? '').replace(/\D/g, '').length
 const num = (v) => Number(String(v ?? '').replace(',', '.')) || 0
 const str = (n) => (n ? String(n).replace('.', ',') : '')
 const today = () => {
@@ -181,6 +182,7 @@ function OrderForm({ o, done }) {
   const [valor, setValor] = useState(str(o.valor))
   const [sinal, setSinal] = useState(str(o.sinal))
   const [salvo, setSalvo] = useState(null)
+  const [novo, setNovo] = useState('')
   const menu = data.menu_items
   const tamanhos = menu.filter((m) => m.tipo === 'tamanho')
   const massas = menu.filter((m) => m.tipo === 'massa')
@@ -198,7 +200,8 @@ function OrderForm({ o, done }) {
     const f = Object.fromEntries(new FormData(e.target))
     let cid = f.client_id ? Number(f.client_id) : null
     if (f.novo?.trim()) {
-      const c = await save('clients', { nome: f.novo.trim() })
+      if (digitos(f.novo_tel) < 10) return setErr('Digite o WhatsApp do novo cliente com DDD.')
+      const c = await save('clients', { nome: f.novo.trim(), telefone: f.novo_tel })
       if (!c) return
       cid = c.id
     }
@@ -231,7 +234,13 @@ function OrderForm({ o, done }) {
       {!o.id && (
         <label>
           Ou digite o nome de um novo cliente
-          <input name="novo" autoComplete="off" />
+          <input name="novo" autoComplete="off" value={novo} onChange={(e) => setNovo(e.target.value)} />
+        </label>
+      )}
+      {!o.id && novo.trim() && (
+        <label>
+          WhatsApp do novo cliente (com DDD)
+          <input name="novo_tel" type="tel" inputMode="tel" required placeholder="21 99999-9999" />
         </label>
       )}
       <label>
@@ -361,9 +370,11 @@ function Agenda() {
 /* ---------- Clientes ---------- */
 
 function ClientForm({ c, n, done }) {
+  const [err, setErr] = useState('')
   async function salvar(e) {
     e.preventDefault()
     const f = Object.fromEntries(new FormData(e.target))
+    if (!c.id && digitos(f.telefone) < 10) return setErr('Digite o WhatsApp com DDD.')
     if (await save('clients', { id: c.id, nome: f.nome, telefone: f.telefone, obs: f.obs })) done()
   }
   return (
@@ -373,13 +384,14 @@ function ClientForm({ c, n, done }) {
         <input name="nome" required defaultValue={c.nome ?? ''} />
       </label>
       <label>
-        Telefone com DDD
-        <input name="telefone" type="tel" defaultValue={c.telefone ?? ''} />
+        WhatsApp com DDD
+        <input name="telefone" type="tel" inputMode="tel" required={!c.id} placeholder="21 99999-9999" defaultValue={c.telefone ?? ''} />
       </label>
       <label>
         Observações
         <textarea name="obs" rows="3" placeholder="Alergias, preferências, endereço…" defaultValue={c.obs ?? ''} />
       </label>
+      {err && <p className="erro" role="alert">{err}</p>}
       <button className="btn">Salvar cliente</button>
       {c.id && n === 0 && (
         <Apagar label="Excluir cliente" onConfirm={async () => (await remove('clients', c.id)) && done()} />
