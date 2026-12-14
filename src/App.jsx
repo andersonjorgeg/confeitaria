@@ -12,6 +12,7 @@ const CATEGORIAS = ['Ingredientes', 'Embalagem', 'Gás e energia', 'Equipamento'
 
 const brl = (n) => (n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const digitos = (v) => String(v ?? '').replace(/\D/g, '').length
+const MSG_TEL = 'Digite o WhatsApp com DDD, por exemplo 21 99999-9999.'
 const num = (v) => Number(String(v ?? '').replace(',', '.')) || 0
 const str = (n) => (n ? String(n).replace('.', ',') : '')
 const today = () => {
@@ -103,15 +104,50 @@ const comCliente = (o) => ({ ...o, cliente: nomeCliente(o.client_id) })
 
 const Vazio = ({ children }) => <p className="vazio">{children}</p>
 
-function Apagar({ label, onConfirm }) {
+function Pergunta({ onConfirm, onClose }) {
+  const ref = useRef()
+  useEffect(() => {
+    ref.current.showModal()
+  }, [])
   return (
-    <button
-      type="button"
-      className="link perigo"
-      onClick={() => confirm('Tem certeza? Isso não pode ser desfeito.') && onConfirm()}
+    <dialog
+      ref={ref}
+      className="pergunta"
+      onClose={(e) => {
+        e.stopPropagation() // senão o React também fecha a folha de edição que está por baixo
+        onClose()
+      }}
     >
-      {label}
-    </button>
+      <h2>Tem certeza?</h2>
+      <p>Isso não pode ser desfeito.</p>
+      <div className="duas">
+        <button type="button" className="btn ghost" onClick={() => ref.current.close()}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={async () => {
+            await onConfirm()
+            ref.current?.close()
+          }}
+        >
+          Excluir
+        </button>
+      </div>
+    </dialog>
+  )
+}
+
+function Apagar({ label, onConfirm }) {
+  const [perguntando, setPerguntando] = useState(false)
+  return (
+    <>
+      <button type="button" className="link perigo" onClick={() => setPerguntando(true)}>
+        {label}
+      </button>
+      {perguntando && <Pergunta onConfirm={onConfirm} onClose={() => setPerguntando(false)} />}
+    </>
   )
 }
 
@@ -195,12 +231,23 @@ function OrderForm({ o, done }) {
     }
   }
 
+  const norm = (v) => v.toLowerCase().replace(/bolo|\s|\./g, '')
+  function ajustarTamanho(e) {
+    const v = e.target.value.trim()
+    if (!v || tamanhos.some((t) => t.nome === v)) return
+    const achados = tamanhos.filter((t) => norm(t.nome) === norm(v))
+    if (achados.length === 1) {
+      e.target.value = achados[0].nome
+      escolherTamanho({ target: e.target })
+    }
+  }
+
   async function salvar(e) {
     e.preventDefault()
     const f = Object.fromEntries(new FormData(e.target))
     let cid = f.client_id ? Number(f.client_id) : null
     if (f.novo?.trim()) {
-      if (digitos(f.novo_tel) < 10) return setErr('Digite o WhatsApp do novo cliente com DDD.')
+      if (digitos(f.novo_tel) < 10) return setErr(MSG_TEL)
       const c = await save('clients', { nome: f.novo.trim(), telefone: f.novo_tel })
       if (!c) return
       cid = c.id
@@ -253,7 +300,7 @@ function OrderForm({ o, done }) {
       </label>
       <label>
         Tamanho
-        <input name="tamanho" list="dl-tamanho" autoComplete="off" defaultValue={o.tamanho ?? ''} onChange={escolherTamanho} />
+        <input name="tamanho" list="dl-tamanho" autoComplete="off" defaultValue={o.tamanho ?? ''} onChange={escolherTamanho} onBlur={ajustarTamanho} />
         <datalist id="dl-tamanho">
           {tamanhos.map((t) => <option key={t.id} value={t.nome} label={t.detalhe || ''} />)}
         </datalist>
@@ -374,7 +421,7 @@ function ClientForm({ c, n, done }) {
   async function salvar(e) {
     e.preventDefault()
     const f = Object.fromEntries(new FormData(e.target))
-    if (!c.id && digitos(f.telefone) < 10) return setErr('Digite o WhatsApp com DDD.')
+    if (!c.id && digitos(f.telefone) < 10) return setErr(MSG_TEL)
     if (await save('clients', { id: c.id, nome: f.nome, telefone: f.telefone, obs: f.obs })) done()
   }
   return (
@@ -697,11 +744,14 @@ function ExpenseForm({ g, done }) {
 
 function Conta() {
   function baixar() {
+    const url = URL.createObjectURL(exportBlob())
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(exportBlob())
+    a.href = url
     a.download = `atelie-${today()}.json`
+    document.body.appendChild(a)
     a.click()
-    URL.revokeObjectURL(a.href)
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
   }
   return (
     <section className="backup">

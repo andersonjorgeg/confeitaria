@@ -161,3 +161,8 @@ a.btn { text-decoration: none; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .ok { margin: 0; font-size: 17px; }
 .form textarea { resize: vertical; line-height: 1.4; }
+
+.pergunta { border: 0; border-radius: 20px; padding: 22px 20px 20px; width: min(92vw, 360px); background: #fff; color: var(--ink); }
+.pergunta::backdrop { background: rgba(59, 29, 50, 0.55); }
+.pergunta h2 { font-size: 22px; }
+.pergunta p { margin: 6px 0 18px; color: var(--mute); }
