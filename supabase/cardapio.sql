@@ -23,3 +23,8 @@ alter table menu_items add constraint menu_items_tipo_check
   check (tipo in ('tamanho','massa','recheio_tradicional','recheio_especial','adicional','item'));
 alter table orders add column if not exists itens jsonb not null default '[]';
 alter table orders add column if not exists horario text;
+
+-- Morango da marmita (item do cardápio)
+insert into menu_items (tipo, nome, detalhe, preco)
+select 'item', 'Morango da marmita', '', 20
+where not exists (select 1 from menu_items where nome = 'Morango da marmita');

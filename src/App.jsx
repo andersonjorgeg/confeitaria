@@ -281,14 +281,12 @@ function OrderForm({ o, done }) {
     if (base?.preco == null) return
     const total = r2(base.preco + somaExtras(mapa))
     setValor(str(total))
-    setSinal(str(r2(total / 2)))
   }
   const escolherTamanho = (e) => sugerir(e.target.value, adic)
   // mexeu num adicional: soma/subtrai a diferença no valor atual (mantém ajustes manuais)
   function ajustar(delta) {
     const novo = r2(num(valor) + delta)
     setValor(str(novo))
-    setSinal(str(r2(novo / 2)))
   }
   function alternar(a) {
     if (a.nome in adic) {
@@ -479,7 +477,15 @@ function OrderForm({ o, done }) {
           <input name="sinal" inputMode="decimal" value={sinal} onChange={(e) => setSinal(e.target.value)} />
         </label>
       </div>
-      <p className="mute dica">Encomendas mediante sinal de 50% do valor.</p>
+      <p className="mute dica">
+        Preencha o sinal só quando o pagamento entrar.
+        {num(valor) > 0 && num(sinal) === 0 && (
+          <>
+            {' '}Sugestão: 50% = {brl(num(valor) / 2)}.{' '}
+            <button type="button" className="link" onClick={() => setSinal(str(r2(num(valor) / 2)))}>Já recebi o sinal</button>
+          </>
+        )}
+      </p>
       <label>
         Situação
         <select name="status" defaultValue={o.status ?? 'pedido'}>
@@ -779,6 +785,7 @@ const PADRAO = [
   ['item', 'Brownie', '', 4.5],
   ['item', 'Cupcake', '', 4],
   ['item', 'Docinho', 'R$ 150,00 o cento', 1.5],
+  ['item', 'Morango da marmita', '', 20],
 ]
 
 function MenuForm({ m, done }) {
