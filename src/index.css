@@ -190,3 +190,10 @@ a.btn { text-decoration: none; }
 .bolo-tam { margin: 0 16px 12px; }
 .bolo-tam h3 { display: flex; justify-content: space-between; font-size: 1.1rem; }
 .bolo-tam h3 b { color: var(--berry); }
+
+.ajuda { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-left: 6px; padding: 0; border-radius: 50%; border: 1.5px solid var(--berry); background: #fff; color: var(--berry); font-weight: 700; font-size: 14px; line-height: 1; cursor: pointer; vertical-align: middle; }
+.ajuda-modal p { color: var(--ink); margin: 0 0 10px; font-size: 16px; line-height: 1.45; }
+.ajuda-modal .btn { width: 100%; margin-top: 8px; }
+.form label:not(.check) { position: relative; }
+.form label:not(.check) > .ajuda { position: absolute; right: 0; top: -3px; margin: 0; }
+.ajuda-modal { font-weight: 400; font-size: 16px; text-align: left; }

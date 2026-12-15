@@ -114,6 +114,373 @@ const comCliente = (o) => ({ ...o, cliente: nomeCliente(o.client_id) })
 
 const Vazio = ({ children }) => <p className="vazio">{children}</p>
 
+/* ---------- Ajuda: botão "?" que abre uma explicação simples ---------- */
+
+const AJUDA = {
+ "zap": [
+  "WhatsApp com DDD",
+  [
+   "Digite o número do celular com o DDD, sem o 55.",
+   "Exemplo: 21 99999-9999.",
+   "É para esse número que o app abre o WhatsApp com a mensagem pronta."
+  ]
+ ],
+ "msg": [
+  "Mensagem de confirmação",
+  [
+   "Este é o texto que vai para o cliente.",
+   "Você pode mudar qualquer parte antes de enviar.",
+   "Ao tocar em Enviar, o WhatsApp abre com o texto pronto. É só apertar enviar lá."
+  ]
+ ],
+ "cliente": [
+  "Cliente",
+  [
+   "Escolha quem fez a encomenda.",
+   "Se for um cliente novo, deixe aqui em branco e digite o nome no campo logo abaixo."
+  ]
+ ],
+ "novocli": [
+  "Cliente novo",
+  [
+   "Digite o nome aqui só se o cliente ainda não está na lista.",
+   "Ele é salvo junto com a encomenda e passa a aparecer em Clientes.",
+   "Para um cliente novo, o WhatsApp também é obrigatório."
+  ]
+ ],
+ "entrega": [
+  "Data de entrega",
+  [
+   "O dia em que o cliente vai retirar ou receber o bolo.",
+   "A lista de encomendas é organizada por esta data."
+  ]
+ ],
+ "horario": [
+  "Horário",
+  [
+   "A hora combinada para retirar ou entregar.",
+   "Ela aparece na mensagem de WhatsApp. Pode deixar vazio."
+  ]
+ ],
+ "oque": [
+  "O que é",
+  [
+   "Uma descrição curta do pedido.",
+   "Exemplo: aniversário de 1 ano, tema safari."
+  ]
+ ],
+ "tamanho": [
+  "Tamanho",
+  [
+   "Escolha um tamanho da lista ou digite, por exemplo 15 cm.",
+   "Quando o tamanho está no Cardápio com preço, o valor total é preenchido sozinho.",
+   "Se digitar só \"15 cm\", o app ajusta para \"Bolo 15 cm\"."
+  ]
+ ],
+ "massa": [
+  "Massa",
+  [
+   "O sabor da massa: baunilha, chocolate, red velvet…",
+   "As opções vêm do Cardápio, mas você pode digitar outro sabor."
+  ]
+ ],
+ "recheio": [
+  "Recheio",
+  [
+   "O recheio do bolo.",
+   "As opções vêm do Cardápio, mas você pode digitar outro."
+  ]
+ ],
+ "recheio2": [
+  "Segundo recheio",
+  [
+   "Preencha só se o bolo tiver dois recheios.",
+   "Se tiver apenas um, deixe vazio."
+  ]
+ ],
+ "adicionais": [
+  "Adicionais e topo",
+  [
+   "Marque os extras do bolo, como topo de bolo ou frutas.",
+   "Ao marcar, aparece um campo de preço. Ele já vem com o preço do Cardápio e é somado no valor total.",
+   "Pode mudar o preço só desta encomenda. O valor total muda junto.",
+   "Preço 0 quer dizer cortesia (não cobra). Vazio quer dizer que o preço ainda não foi combinado."
+  ]
+ ],
+ "itens": [
+  "Doces e outros itens",
+  [
+   "Para o que é vendido por unidade: marmitas, cupcakes, brownies, docinhos, morangos…",
+   "Toque em Adicionar item, escolha ou escreva o nome, digite a quantidade e o preço de cada unidade.",
+   "O app multiplica e soma no valor total. Preço 0 quer dizer cortesia."
+  ]
+ ],
+ "valor": [
+  "Valor total",
+  [
+   "O valor total da encomenda.",
+   "Ele é preenchido sozinho com a soma do tamanho, dos adicionais e dos itens.",
+   "Se vocês combinaram outro valor, pode digitar por cima."
+  ]
+ ],
+ "sinal": [
+  "Sinal pago",
+  [
+   "É o dinheiro que o cliente JÁ pagou para garantir a encomenda.",
+   "Deixe vazio enquanto ele não pagou.",
+   "Quando o dinheiro entrar, digite o valor ou toque em \"Já recebi o sinal\" (50% do total).",
+   "O que está aqui conta como dinheiro recebido no Caixa e aparece na mensagem como \"Sinal pago\"."
+  ]
+ ],
+ "situacao": [
+  "Situação",
+  [
+   "Em que ponto está o pedido: Pedido (combinado), Em produção, Pronto (esperando retirar) ou Entregue.",
+   "Quando marcar Entregue, o valor total conta como recebido no Caixa."
+  ]
+ ],
+ "obs": [
+  "Observações",
+  [
+   "Detalhes extras do pedido: alergias, cores, frase no bolo, endereço.",
+   "Também aparecem na mensagem de confirmação para o cliente."
+  ]
+ ],
+ "cli_nome": [
+  "Nome",
+  [
+   "O nome do cliente, homem ou mulher."
+  ]
+ ],
+ "cli_obs": [
+  "Observações",
+  [
+   "Anotações só sobre o cliente: preferências, endereço, alergias."
+  ]
+ ],
+ "rec_nome": [
+  "Nome da receita",
+  [
+   "Um nome para você reconhecer a receita.",
+   "Exemplo: bolo de cenoura com brigadeiro."
+  ]
+ ],
+ "rec_ing": [
+  "Ingredientes e custo",
+  [
+   "Escreva cada ingrediente e quanto você gastou com ele nesta receita, em reais.",
+   "O custo total é a soma de todos."
+  ]
+ ],
+ "maoobra": [
+  "Seu trabalho",
+  [
+   "Quanto você quer ganhar pelo seu trabalho nesta receita, em reais.",
+   "Esse valor é somado ao custo dos ingredientes."
+  ]
+ ],
+ "margem": [
+  "Lucro sobre o custo",
+  [
+   "Quanto você quer lucrar em cima do custo, em porcentagem.",
+   "O preço sugerido é: (ingredientes + seu trabalho) mais essa porcentagem.",
+   "Exemplo: custo R$ 50 e lucro 100% dá preço sugerido de R$ 100."
+  ]
+ ],
+ "m_tipo": [
+  "Tipo do item",
+  [
+   "Em que grupo do Cardápio este item entra: tamanho, massa, recheio, adicional ou item por unidade (cupcake, brownie…).",
+   "É o grupo que decide onde ele aparece na hora de fazer uma encomenda."
+  ]
+ ],
+ "m_nome": [
+  "Nome",
+  [
+   "Como o item vai aparecer para você ao criar uma encomenda.",
+   "Exemplo: Bolo 15 cm, Brigadeiro, Cupcake."
+  ]
+ ],
+ "m_detalhe": [
+  "Detalhe",
+  [
+   "Uma informação extra, opcional.",
+   "Exemplo: 10 a 15 fatias."
+  ]
+ ],
+ "m_preco": [
+  "Preço",
+  [
+   "O preço do item em reais.",
+   "Deixe vazio quando o valor é combinado caso a caso.",
+   "Quando o preço mudar, edite aqui. Encomendas novas já usam o preço novo."
+  ]
+ ],
+ "g_desc": [
+  "O que foi comprado",
+  [
+   "Escreva o que você comprou ou pagou.",
+   "Exemplo: chocolate, caixas, gás."
+  ]
+ ],
+ "g_valor": [
+  "Valor",
+  [
+   "Quanto você pagou, em reais."
+  ]
+ ],
+ "g_data": [
+  "Data",
+  [
+   "O dia em que pagou. O gasto entra no mês dessa data, no Caixa."
+  ]
+ ],
+ "g_tipo": [
+  "Tipo de gasto",
+  [
+   "Escolha o grupo que mais combina: ingredientes, embalagem, gás e energia, equipamento ou outros."
+  ]
+ ],
+ "mes": [
+  "Mês",
+  [
+   "Escolha o mês que você quer ver.",
+   "O Caixa mostra o que entrou, o que saiu e quanto sobrou naquele mês."
+  ]
+ ],
+ "i_nome": [
+  "Nome do ingrediente",
+  [
+   "O nome do jeito que você compra.",
+   "Exemplo: açúcar, leite condensado."
+  ]
+ ],
+ "i_unidade": [
+  "Como é medido",
+  [
+   "Escolha como a embalagem é medida:",
+   "Gramas (g): açúcar, farinha, chocolate em pó.",
+   "Mililitros (ml): leite, óleo, essência.",
+   "Unidades (un): ovos, caixas de creme de leite, leite condensado."
+  ]
+ ],
+ "i_qtd": [
+  "Quanto vem na embalagem",
+  [
+   "Quanto tem dentro da embalagem, na medida escolhida acima.",
+   "Pacote de 1 kg = 1000 (gramas).",
+   "Garrafa de 1 litro = 1000 (ml).",
+   "Cartela de 30 ovos = 30 (unidades)."
+  ]
+ ],
+ "i_preco": [
+  "Preço da embalagem",
+  [
+   "Quanto você pagou pela embalagem inteira.",
+   "O app divide pela quantidade para saber o custo de cada grama, ml ou unidade.",
+   "Quando o preço mudar, atualize aqui: o custo de todas as receitas muda sozinho."
+  ]
+ ],
+ "p_nome": [
+  "Nome da receita",
+  [
+   "Um nome para reconhecer a receita.",
+   "Exemplo: massa de baunilha 20 cm.",
+   "Para um tamanho diferente, escreva o tamanho no final do nome (13 cm, 20 cm…). O app usa essa receita nos bolos desse tamanho."
+  ]
+ ],
+ "p_tipo": [
+  "Tipo",
+  [
+   "Em qual grupo a receita entra: massa, calda, recheio, cobertura ou outros.",
+   "É o tipo que faz a receita aparecer nas contas de custo dos bolos."
+  ]
+ ],
+ "p_rende": [
+  "Rendimento",
+  [
+   "Quanto a receita rende.",
+   "Exemplo: 1 forma de 15 cm.",
+   "É só uma anotação para você, não muda a conta."
+  ]
+ ],
+ "p_ing": [
+  "Ingredientes da receita",
+  [
+   "Escolha o ingrediente e digite a quantidade, na medida que aparece ao lado (g, ml ou un). O custo da linha aparece na direita.",
+   "O campo \"Medida da apostila\" é só para lembrar (ex.: 3 xícaras) e não entra na conta.",
+   "Medidas: xícara 240 ml, colher 10 g, tampinha 10 g, lata 295 g.",
+   "Se o ingrediente não aparece na lista, cadastre em Ingredientes."
+  ]
+ ],
+ "b_massa": [
+  "Massa",
+  [
+   "Escolha a massa do bolo para ver quanto custa em cada tamanho."
+  ]
+ ],
+ "b_rec": [
+  "Recheio",
+  [
+   "Escolha o recheio. Para um bolo sem recheio, deixe \"Sem recheio\"."
+  ]
+ ],
+ "b_rec2": [
+  "Segundo recheio",
+  [
+   "Use quando o bolo tem dois recheios. O custo de cada um entra pela metade."
+  ]
+ ],
+ "b_chant": [
+  "Cobertura de chantilly",
+  [
+   "Deixe marcado para incluir o chantilly no custo.",
+   "A quantidade por tamanho é uma estimativa. Ajuste em Receitas, nas coberturas de chantilly."
+  ]
+ ],
+ "custo": [
+  "Custo do bolo",
+  [
+   "É quanto custa para você fazer o bolo: massa + recheio + chantilly.",
+   "Os preços vêm de Ingredientes, então precisam estar preenchidos.",
+   "O * quer dizer que o valor foi calculado pelo tamanho da forma, pois não há receita desse tamanho."
+  ]
+ ]
+}
+
+function Ajuda({ k }) {
+  const [aberta, setAberta] = useState(false)
+  const [titulo, textos] = AJUDA[k]
+  return (
+    <>
+      <button type="button" className="ajuda" aria-label={`Como preencher: ${titulo}`} onClick={(e) => { e.preventDefault(); setAberta(true) }}>?</button>
+      {aberta && <AjudaModal titulo={titulo} textos={textos} onClose={() => setAberta(false)} />}
+    </>
+  )
+}
+
+function AjudaModal({ titulo, textos, onClose }) {
+  const ref = useRef()
+  useEffect(() => {
+    ref.current.showModal()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className="pergunta ajuda-modal"
+      onClose={(e) => {
+        e.stopPropagation()
+        onClose()
+      }}
+      onClick={(e) => e.target === ref.current && ref.current.close()}
+    >
+      <h2>{titulo}</h2>
+      {textos.map((t, i) => <p key={i}>{t}</p>)}
+      <button type="button" className="btn" onClick={() => ref.current.close()}>Entendi</button>
+    </dialog>
+  )
+}
+
 function Pergunta({ onConfirm, onClose }) {
   const ref = useRef()
   useEffect(() => {
@@ -223,11 +590,11 @@ function Confirmacao({ o, done }) {
         <strong>Encomenda salva.</strong> Quer avisar {c.nome ? c.nome.split(' ')[0] : 'o cliente'} pelo WhatsApp?
       </p>
       <label>
-        WhatsApp do cliente (com DDD)
+        WhatsApp do cliente (com DDD) <Ajuda k="zap" />
         <input type="tel" inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="21 99999-9999" />
       </label>
       <label>
-        Mensagem de confirmação
+        Mensagem de confirmação <Ajuda k="msg" />
         <textarea rows="10" value={msg} onChange={(e) => setMsg(e.target.value)} />
       </label>
       {valido ? (
@@ -300,7 +667,7 @@ function CustoBolo({ vivo, valor }) {
   const lucro = num(valor) - c.total
   return (
     <section className="custo-bolo">
-      <h3>Custo estimado do bolo</h3>
+      <h3>Custo estimado do bolo <Ajuda k="custo" /></h3>
       {c.partes.map((x, i) => (
         <p key={i}><span>{x.nome}{x.area ? ' *' : ''}</span><b>{brl(x.custo)}</b></p>
       ))}
@@ -441,7 +808,7 @@ function OrderForm({ o, done }) {
       setVivo({ tamanho: f.get('tamanho') ?? '', sabor: f.get('sabor') ?? '', recheio: [f.get('recheio'), f.get('recheio2')].filter(Boolean).join(' + ') })
     }}>
       <label>
-        Cliente
+        Cliente <Ajuda k="cliente" />
         <select name="client_id" defaultValue={o.client_id ?? ''}>
           <option value="">Escolher…</option>
           {clientes.map((c) => (
@@ -453,56 +820,56 @@ function OrderForm({ o, done }) {
       </label>
       {!o.id && (
         <label>
-          Ou digite o nome de um novo cliente
+          Ou digite o nome de um novo cliente <Ajuda k="novocli" />
           <input name="novo" autoComplete="off" value={novo} onChange={(e) => setNovo(e.target.value)} />
         </label>
       )}
       {!o.id && novo.trim() && (
         <label>
-          WhatsApp do novo cliente (com DDD)
+          WhatsApp do novo cliente (com DDD) <Ajuda k="zap" />
           <input name="novo_tel" type="tel" inputMode="tel" required placeholder="21 99999-9999" />
         </label>
       )}
       <div className="duas">
         <label>
-          Data de entrega
+          Data de entrega <Ajuda k="entrega" />
           <input type="date" name="entrega" required defaultValue={o.entrega ?? today()} />
         </label>
         <label>
-          Horário
+          Horário <Ajuda k="horario" />
           <input type="time" name="horario" defaultValue={o.horario ?? ''} />
         </label>
       </div>
       <label>
-        O que é
+        O que é <Ajuda k="oque" />
         <input name="descricao" placeholder="Ex.: bolo de 2 andares, tema jardim" defaultValue={o.descricao ?? ''} />
       </label>
       <label>
-        Tamanho
+        Tamanho <Ajuda k="tamanho" />
         <input name="tamanho" ref={tamRef} list="dl-tamanho" autoComplete="off" defaultValue={o.tamanho ?? ''} onChange={escolherTamanho} onBlur={ajustarTamanho} />
         <datalist id="dl-tamanho">
           {tamanhos.map((t) => <option key={t.id} value={t.nome} label={t.detalhe || ''} />)}
         </datalist>
       </label>
       <label>
-        Massa
+        Massa <Ajuda k="massa" />
         <input name="sabor" list="dl-massa" autoComplete="off" defaultValue={o.sabor ?? ''} />
         <datalist id="dl-massa">{massas.map((m) => <option key={m.id} value={m.nome} />)}</datalist>
       </label>
       <div className="duas">
         <label>
-          Recheio
+          Recheio <Ajuda k="recheio" />
           <input name="recheio" list="dl-recheio" autoComplete="off" defaultValue={rec1 ?? ''} />
         </label>
         <label>
-          Recheio 2 (opcional)
+          Recheio 2 (opcional) <Ajuda k="recheio2" />
           <input name="recheio2" list="dl-recheio" autoComplete="off" defaultValue={rec2 ?? ''} />
         </label>
         <datalist id="dl-recheio">{recheios.map((m) => <option key={m.id} value={m.nome} />)}</datalist>
       </div>
       {adicionais.length > 0 && (
         <fieldset>
-          <legend>Adicionais e topo</legend>
+          <legend>Adicionais e topo <Ajuda k="adicionais" /></legend>
           {adicionais.map((a) => (
             <div key={a.id} className="check">
               <label className="check-nome">
@@ -526,7 +893,7 @@ function OrderForm({ o, done }) {
         </fieldset>
       )}
       <fieldset>
-        <legend>Doces e outros itens por unidade</legend>
+        <legend>Doces e outros itens por unidade <Ajuda k="itens" /></legend>
         {linhas.map((l, i) => (
           <div key={i} className="linha-item">
             <input aria-label="Item" list="dl-item" autoComplete="off" placeholder="Item (ex.: Cupcake)" value={l.nome} onChange={(e) => mudarLinha(i, 'nome', e.target.value)} />
@@ -546,11 +913,11 @@ function OrderForm({ o, done }) {
       </fieldset>
       <div className="duas">
         <label>
-          Valor total (R$)
+          Valor total (R$) <Ajuda k="valor" />
           <input name="valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />
         </label>
         <label>
-          Sinal pago (R$)
+          Sinal pago (R$) <Ajuda k="sinal" />
           <input name="sinal" inputMode="decimal" value={sinal} onChange={(e) => setSinal(e.target.value)} />
         </label>
       </div>
@@ -565,7 +932,7 @@ function OrderForm({ o, done }) {
       </p>
       <CustoBolo vivo={vivo} valor={valor} />
       <label>
-        Situação
+        Situação <Ajuda k="situacao" />
         <select name="status" defaultValue={o.status ?? 'pedido'}>
           {STATUS.map(([k, n]) => (
             <option key={k} value={k}>
@@ -575,7 +942,7 @@ function OrderForm({ o, done }) {
         </select>
       </label>
       <label>
-        Observações
+        Observações <Ajuda k="obs" />
         <textarea name="obs" rows="3" defaultValue={o.obs ?? ''} />
       </label>
       {err && <p className="erro" role="alert">{err}</p>}
@@ -673,15 +1040,15 @@ function ClientForm({ c, n, done }) {
   return (
     <form onSubmit={salvar} className="form">
       <label>
-        Nome
+        Nome <Ajuda k="cli_nome" />
         <input name="nome" required defaultValue={c.nome ?? ''} />
       </label>
       <label>
-        WhatsApp com DDD
+        WhatsApp com DDD <Ajuda k="zap" />
         <input name="telefone" type="tel" inputMode="tel" required={!c.id} placeholder="21 99999-9999" defaultValue={c.telefone ?? ''} />
       </label>
       <label>
-        Observações
+        Observações <Ajuda k="cli_obs" />
         <textarea name="obs" rows="3" placeholder="Alergias, preferências, endereço…" defaultValue={c.obs ?? ''} />
       </label>
       {err && <p className="erro" role="alert">{err}</p>}
@@ -760,11 +1127,11 @@ function RecipeForm({ r, done }) {
   return (
     <form onSubmit={salvar} className="form">
       <label>
-        Nome da receita
+        Nome da receita <Ajuda k="rec_nome" />
         <input required value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Bolo de cenoura com brigadeiro" />
       </label>
       <fieldset>
-        <legend>Ingredientes e quanto custa cada um nesta receita</legend>
+        <legend>Ingredientes e quanto custa cada um nesta receita <Ajuda k="rec_ing" /></legend>
         {itens.map((i, idx) => (
           <div key={idx} className="item">
             <input aria-label="Ingrediente" placeholder="Ingrediente" value={i.nome} onChange={(e) => setItem(idx, 'nome', e.target.value)} />
@@ -780,11 +1147,11 @@ function RecipeForm({ r, done }) {
       </fieldset>
       <div className="duas">
         <label>
-          Seu trabalho (R$)
+          Seu trabalho (R$) <Ajuda k="maoobra" />
           <input inputMode="decimal" value={mao} onChange={(e) => setMao(e.target.value)} />
         </label>
         <label>
-          Lucro sobre o custo (%)
+          Lucro sobre o custo (%) <Ajuda k="margem" />
           <input inputMode="decimal" value={margem} onChange={(e) => setMargem(e.target.value)} />
         </label>
       </div>
@@ -883,7 +1250,7 @@ function MenuForm({ m, done }) {
   return (
     <form onSubmit={salvar} className="form">
       <label>
-        Tipo
+        Tipo <Ajuda k="m_tipo" />
         <select name="tipo" defaultValue={m.tipo ?? 'tamanho'}>
           {TIPOS.map(([k, n]) => (
             <option key={k} value={k}>{n}</option>
@@ -891,15 +1258,15 @@ function MenuForm({ m, done }) {
         </select>
       </label>
       <label>
-        Nome
+        Nome <Ajuda k="m_nome" />
         <input name="nome" required defaultValue={m.nome ?? ''} />
       </label>
       <label>
-        Detalhe (opcional)
+        Detalhe (opcional) <Ajuda k="m_detalhe" />
         <input name="detalhe" placeholder="Ex.: 10 a 15 fatias" defaultValue={m.detalhe ?? ''} />
       </label>
       <label>
-        Preço (R$)
+        Preço (R$) <Ajuda k="m_preco" />
         <input name="preco" inputMode="decimal" defaultValue={str(m.preco)} />
       </label>
       <p className="mute dica">Deixe o preço vazio quando o valor for combinado caso a caso.</p>
@@ -973,21 +1340,21 @@ function ExpenseForm({ g, done }) {
   return (
     <form onSubmit={salvar} className="form">
       <label>
-        O que foi comprado
+        O que foi comprado <Ajuda k="g_desc" />
         <input name="descricao" required defaultValue={g.descricao ?? ''} placeholder="Chocolate, caixas, gás…" />
       </label>
       <div className="duas">
         <label>
-          Valor (R$)
+          Valor (R$) <Ajuda k="g_valor" />
           <input name="valor" required inputMode="decimal" defaultValue={str(g.valor)} />
         </label>
         <label>
-          Data
+          Data <Ajuda k="g_data" />
           <input type="date" name="data" required defaultValue={g.data ?? today()} />
         </label>
       </div>
       <label>
-        Tipo
+        Tipo <Ajuda k="g_tipo" />
         <select name="categoria" defaultValue={g.categoria ?? 'Ingredientes'}>
           {CATEGORIAS.map((c) => (
             <option key={c}>{c}</option>
@@ -1054,7 +1421,7 @@ function Caixa() {
       <Top title="Caixa" action="Novo gasto" onAction={() => setSheet({})} />
       <main>
         <label className="mes">
-          Mês
+          Mês <Ajuda k="mes" />
           <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} />
         </label>
         <dl className="resumo">
@@ -1178,11 +1545,11 @@ function IngredienteForm({ i, done }) {
   return (
     <form onSubmit={salvar} className="form">
       <label>
-        Nome
+        Nome <Ajuda k="i_nome" />
         <input name="nome" required defaultValue={i.nome ?? ''} />
       </label>
       <label>
-        Como é medido
+        Como é medido <Ajuda k="i_unidade" />
         <select name="unidade" defaultValue={i.unidade ?? 'g'}>
           <option value="g">Gramas (g)</option>
           <option value="ml">Mililitros (ml)</option>
@@ -1191,11 +1558,11 @@ function IngredienteForm({ i, done }) {
       </label>
       <div className="duas">
         <label>
-          Quanto vem na embalagem
+          Quanto vem na embalagem <Ajuda k="i_qtd" />
           <input name="qtd_emb" inputMode="decimal" defaultValue={strn(i.qtd_emb)} />
         </label>
         <label>
-          Preço da embalagem (R$)
+          Preço da embalagem (R$) <Ajuda k="i_preco" />
           <input name="preco_emb" inputMode="decimal" defaultValue={strn(i.preco_emb)} />
         </label>
       </div>
@@ -1235,12 +1602,12 @@ function PreparoForm({ p, done }) {
   return (
     <form onSubmit={salvar} className="form">
       <label>
-        Nome da receita
+        Nome da receita <Ajuda k="p_nome" />
         <input required value={nome} onChange={(e) => setNome(e.target.value)} />
       </label>
       <div className="duas">
         <label>
-          Tipo
+          Tipo <Ajuda k="p_tipo" />
           <select value={categoria} onChange={(e) => setCategoria(e.target.value)}>
             {CATEG.map(([k, n]) => (
               <option key={k} value={k}>{n}</option>
@@ -1248,12 +1615,12 @@ function PreparoForm({ p, done }) {
           </select>
         </label>
         <label>
-          Rendimento
+          Rendimento <Ajuda k="p_rende" />
           <input value={rende} onChange={(e) => setRende(e.target.value)} placeholder="1 forma de 15 cm" />
         </label>
       </div>
       <fieldset>
-        <legend>Ingredientes</legend>
+        <legend>Ingredientes <Ajuda k="p_ing" /></legend>
         {linhas.map((l, i) => {
           const c = custoLinha(l)
           return (
@@ -1303,21 +1670,21 @@ function Bolos({ criarCoberturas }) {
     <>
       <div className="form pad">
         <label>
-          Massa
+          Massa <Ajuda k="b_massa" />
           <select value={m} onChange={(e) => setMassa(e.target.value)}>
             {massas.map((x) => <option key={x}>{x}</option>)}
           </select>
         </label>
         <div className="duas">
           <label>
-            Recheio
+            Recheio <Ajuda k="b_rec" />
             <select value={r1} onChange={(e) => setR1(e.target.value)}>
               <option value="">Sem recheio</option>
               {recheios.map((x) => <option key={x}>{x}</option>)}
             </select>
           </label>
           <label>
-            Segundo recheio
+            Segundo recheio <Ajuda k="b_rec2" />
             <select value={r2n} onChange={(e) => setR2n(e.target.value)}>
               <option value="">Nenhum</option>
               {recheios.map((x) => <option key={x}>{x}</option>)}
@@ -1326,7 +1693,7 @@ function Bolos({ criarCoberturas }) {
         </div>
         <label className="check">
           <input type="checkbox" checked={chant} onChange={(e) => setChant(e.target.checked)} />
-          Cobertura de chantilly
+          Cobertura de chantilly <Ajuda k="b_chant" />
         </label>
       </div>
       {chant && !temCobertura && (
