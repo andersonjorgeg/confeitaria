@@ -180,3 +180,9 @@ a.btn { text-decoration: none; }
 .ing .meio-btn { padding: 12px 0 12px 16px; }
 .ing .preco-ing { width: 104px; min-height: 44px; text-align: right; background: var(--field); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 16px; }
 .form select { appearance: auto; }
+
+.custo-bolo { background: var(--field); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.custo-bolo h3 { margin: 0 0 6px; font-size: 1rem; }
+.custo-bolo p { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0; }
+.custo-bolo .total { border-top: 1px solid var(--line); padding-top: 6px; }
+.custo-bolo .dica { display: block; }

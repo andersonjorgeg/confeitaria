@@ -242,9 +242,57 @@ function Confirmacao({ o, done }) {
   )
 }
 
+/* custo estimado do bolo: massa + recheios, a partir das receitas de Custos */
+const plano = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+function custoBolo({ tamanho = '', sabor = '', recheio = '' }) {
+  const cm = Number((/(\d+(?:[.,]\d+)?)\s*cm/i.exec(tamanho) || [])[1]?.replace(',', '.'))
+  const fator = cm > 0 ? r2((cm / 15) ** 2) : 1
+  const partes = []
+  const sem = []
+  const acha = (txt, cats) => {
+    const t = plano(txt).trim()
+    return t ? data.preparos.find((p) => cats.includes(p.categoria) && (plano(p.nome).includes(t) || t.includes(plano(p.nome)))) : null
+  }
+  const poe = (nome, p, mult) => {
+    if (!p) return sem.push(nome)
+    const c = custoPreparo(p)
+    partes.push({ nome: p.nome, custo: r2(c.total * fator * mult), faltam: c.faltam })
+  }
+  if (sabor.trim()) poe(sabor.trim(), acha(sabor, ['massa']), 1)
+  const rs = listaDe(recheio)
+  for (const r of rs) {
+    for (const x of r.split(/\s+com\s+/i)) poe(x.trim(), acha(x, ['recheio', 'outro']), 1 / rs.length)
+  }
+  return { fator, partes, sem, total: r2(partes.reduce((t, x) => t + x.custo, 0)) }
+}
+
+function CustoBolo({ vivo, valor }) {
+  if (!data.preparos.length) return null
+  const c = custoBolo(vivo)
+  if (!c.partes.length && !c.sem.length) return null
+  const faltam = c.partes.some((x) => x.faltam > 0)
+  const lucro = num(valor) - c.total
+  return (
+    <section className="custo-bolo">
+      <h3>Custo estimado do bolo</h3>
+      {c.partes.map((x, i) => (
+        <p key={i}><span>{x.nome}</span><b>{brl(x.custo)}</b></p>
+      ))}
+      <p className="total"><span>Custo do bolo</span><b>{brl(c.total)}</b></p>
+      {num(valor) > 0 && <p><span>Sobra do valor total (sem contar itens e extras)</span><b>{brl(lucro)}</b></p>}
+      <p className="mute dica">
+        Tamanho x{String(c.fator).replace('.', ',')} da forma de 15 cm.
+        {c.sem.length > 0 && ` Sem receita em Custos: ${c.sem.join(', ')}.`}
+        {faltam && ' Alguns ingredientes ainda estão sem preço.'}
+      </p>
+    </section>
+  )
+}
+
 function OrderForm({ o, done }) {
   const clientes = [...data.clients].sort(porNome)
   const [err, setErr] = useState('')
+  const [vivo, setVivo] = useState({ tamanho: o.tamanho ?? '', sabor: o.sabor ?? '', recheio: o.recheio ?? '' })
   const [valor, setValor] = useState(str(o.valor))
   const [sinal, setSinal] = useState(str(o.sinal))
   const [salvo, setSalvo] = useState(null)
@@ -362,7 +410,10 @@ function OrderForm({ o, done }) {
   if (salvo) return <Confirmacao o={salvo} done={done} />
 
   return (
-    <form onSubmit={salvar} className="form">
+    <form onSubmit={salvar} className="form" onInput={(e) => {
+      const f = new FormData(e.currentTarget)
+      setVivo({ tamanho: f.get('tamanho') ?? '', sabor: f.get('sabor') ?? '', recheio: [f.get('recheio'), f.get('recheio2')].filter(Boolean).join(' + ') })
+    }}>
       <label>
         Cliente
         <select name="client_id" defaultValue={o.client_id ?? ''}>
@@ -486,6 +537,7 @@ function OrderForm({ o, done }) {
           </>
         )}
       </p>
+      <CustoBolo vivo={vivo} valor={valor} />
       <label>
         Situação
         <select name="status" defaultValue={o.status ?? 'pedido'}>
