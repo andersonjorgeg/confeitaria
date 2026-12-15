@@ -7,7 +7,9 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY
 export const configured = Boolean(url && key)
 export const sb = configured ? createClient(url, key) : null
 
-export const data = { clients: [], orders: [], expenses: [], recipes: [], menu_items: [] }
+export const data = { clients: [], orders: [], expenses: [], recipes: [], menu_items: [], ingredientes: [], preparos: [] }
+// tabelas novas: se ainda não existem no banco, o resto do app continua funcionando
+const OPCIONAIS = new Set(['menu_items', 'ingredientes', 'preparos'])
 const TABLES = Object.keys(data)
 
 const listeners = new Set()
@@ -21,8 +23,7 @@ export async function load() {
   const rs = await Promise.all(TABLES.map((t) => sb.from(t).select('*')))
   rs.forEach((r, i) => {
     if (r.error) {
-      // o cardápio é opcional: sem a tabela ainda, o resto do app continua funcionando
-      if (TABLES[i] === 'menu_items') return void (data.menu_items = [])
+      if (OPCIONAIS.has(TABLES[i])) return void (data[TABLES[i]] = [])
       throw r.error
     }
     data[TABLES[i]] = r.data
@@ -49,10 +50,10 @@ export async function save(table, row) {
 }
 
 export async function saveMany(table, rows) {
-  const r = await sb.from(table).insert(rows)
+  const r = await sb.from(table).insert(rows).select()
   if (r.error) return falha(r.error), false
   await load()
-  return true
+  return r.data
 }
 
 export async function remove(table, id) {

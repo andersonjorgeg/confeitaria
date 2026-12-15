@@ -999,6 +999,302 @@ function Caixa() {
   )
 }
 
+/* ---------- Custos: ingredientes e receitas da apostila ---------- */
+
+const CATEG = [
+  ['massa', 'Massas'],
+  ['calda', 'Caldas'],
+  ['recheio', 'Recheios'],
+  ['cobertura', 'Cobertura'],
+  ['outro', 'Outros'],
+]
+// [nome, unidade, quanto vem na embalagem]. Os preços ficam vazios para ela informar.
+const INGREDIENTES = [
+  ['Açúcar', 'g', 1000], ['Farinha de trigo', 'g', 1000], ['Ovos', 'un', 30], ['Margarina', 'g', 500],
+  ['Leite integral', 'ml', 1000], ['Essência de baunilha', 'ml', 30], ['Chocolate em pó', 'g', 200],
+  ['Coco ralado', 'g', 100], ['Chantilly', 'ml', 1000], ['Leite em pó', 'g', 400],
+  ['Leite condensado', 'un', 1], ['Creme de leite', 'un', 1], ['Óleo', 'ml', 900], ['Vinagre', 'ml', 750],
+  ['Fermento', 'g', 100], ['Limão', 'un', 1], ['Maracujá', 'un', 1], ['Morango', 'g', 300],
+]
+// [nome, categoria, rende, [[ingrediente, quantidade na unidade do ingrediente, medida da apostila]]]
+const LC2 = [['Leite condensado', 2, '2 leite condensado'], ['Creme de leite', 2, '2 creme de leite']]
+const PREPAROS = [
+  ['Massa de baunilha', 'massa', '1 forma de 15 cm', [['Ovos', 3, '3 ovos'], ['Margarina', 30, '3 colheres'], ['Açúcar', 270, '1 xícara e meia'], ['Farinha de trigo', 360, '3 xícaras'], ['Leite integral', 480, '2 xícaras'], ['Essência de baunilha', 5, 'a gosto (estimado)'], ['Fermento', 10, '1 tampinha']]],
+  ['Massa de chocolate', 'massa', '1 forma de 15 cm', [['Ovos', 3, '3 ovos'], ['Margarina', 30, '3 colheres'], ['Açúcar', 270, '1 xícara e meia'], ['Farinha de trigo', 360, '3 xícaras'], ['Chocolate em pó', 90, '1 xícara'], ['Leite integral', 480, '2 xícaras'], ['Fermento', 10, '1 tampinha']]],
+  ['Massa red velvet', 'massa', '1 forma de 15 cm', [['Ovos', 2, '2 ovos'], ['Óleo', 125, '115 g'], ['Leite integral', 150, '150 g'], ['Vinagre', 14, '14 g'], ['Farinha de trigo', 250, '250 g'], ['Açúcar', 250, '250 g'], ['Fermento', 10, '1 tampa'], ['Chocolate em pó', 7, '7 g']]],
+  ['Calda 1 (essência de baunilha)', 'calda', '1 litro', [['Essência de baunilha', 100, '100 ml']]],
+  ['Calda 2 (leite condensado)', 'calda', '', [['Leite condensado', 1, 'quantidade não informada: considerei 1 lata']]],
+  ['Creme branco', 'recheio', '', LC2],
+  ['Brigadeiro tradicional', 'recheio', '', [...LC2, ['Chocolate em pó', 45, 'meia xícara']]],
+  ['Beijinho', 'recheio', '', [...LC2, ['Coco ralado', 100, '100 g']]],
+  ['Recheio de ninho', 'recheio', '', [...LC2, ['Leite em pó', 100, '1 xícara']]],
+  ['Recheio 4 leites', 'recheio', '', [...LC2, ['Leite integral', 240, '1 xícara'], ['Leite em pó', 100, '1 xícara']]],
+  ['Doce de leite', 'recheio', '', [['Leite condensado', 1, '1 lata']]],
+  ['Mousse de limão', 'recheio', '', [['Leite condensado', 1, '1 leite condensado'], ['Creme de leite', 2, '2 creme de leite'], ['Limão', 3, '3 limões']]],
+  ['Mousse de maracujá', 'recheio', '', [['Leite condensado', 1, '1 leite condensado'], ['Creme de leite', 2, '2 creme de leite'], ['Maracujá', 2, '2 maracujás']]],
+  ['Cobertura de chantilly', 'cobertura', '', [['Chantilly', 1000, 'quantidade não informada: considerei 1 litro'], ['Leite em pó', 40, '4 colheres de sopa']]],
+  ['Morangos desidratados', 'outro', '', [['Morango', 300, 'quantidade não informada: considerei 300 g'], ['Açúcar', 25, '2 a 3 colheres']]],
+]
+
+const precoUn = (i) => (i && num(i.preco_emb) > 0 && num(i.qtd_emb) > 0 ? num(i.preco_emb) / num(i.qtd_emb) : null)
+function embalagem(i) {
+  const q = num(i.qtd_emb)
+  if (i.unidade === 'un') return `${strn(q)} un`
+  const grande = q >= 1000
+  return `${strn(grande ? q / 1000 : q)} ${i.unidade === 'g' ? (grande ? 'kg' : 'g') : grande ? 'L' : 'ml'}`
+}
+function rotuloPreco(i) {
+  const pu = precoUn(i)
+  if (pu == null) return 'informe o preço'
+  return i.unidade === 'un' ? `${brl(pu)} a unidade` : `${brl(pu * 1000)} ${i.unidade === 'g' ? 'o kg' : 'o litro'}`
+}
+function custoPreparo(p) {
+  let total = 0
+  let faltam = 0
+  for (const l of p.itens || []) {
+    if (!(num(l.qtd) > 0)) continue
+    const pu = precoUn(data.ingredientes.find((x) => x.id === l.ing_id))
+    if (pu == null) faltam++
+    else total += num(l.qtd) * pu
+  }
+  return { total: r2(total), faltam }
+}
+
+function IngredienteForm({ i, done }) {
+  const usado = data.preparos.some((p) => (p.itens || []).some((l) => l.ing_id === i.id))
+  async function salvar(e) {
+    e.preventDefault()
+    const f = Object.fromEntries(new FormData(e.target))
+    const row = {
+      id: i.id, nome: f.nome, unidade: f.unidade, qtd_emb: num(f.qtd_emb) || 1,
+      preco_emb: f.preco_emb.trim() === '' ? null : num(f.preco_emb),
+    }
+    if (await save('ingredientes', row)) done()
+  }
+  return (
+    <form onSubmit={salvar} className="form">
+      <label>
+        Nome
+        <input name="nome" required defaultValue={i.nome ?? ''} />
+      </label>
+      <label>
+        Como é medido
+        <select name="unidade" defaultValue={i.unidade ?? 'g'}>
+          <option value="g">Gramas (g)</option>
+          <option value="ml">Mililitros (ml)</option>
+          <option value="un">Unidades (un)</option>
+        </select>
+      </label>
+      <div className="duas">
+        <label>
+          Quanto vem na embalagem
+          <input name="qtd_emb" inputMode="decimal" defaultValue={strn(i.qtd_emb)} />
+        </label>
+        <label>
+          Preço da embalagem (R$)
+          <input name="preco_emb" inputMode="decimal" defaultValue={strn(i.preco_emb)} />
+        </label>
+      </div>
+      <p className="mute dica">Exemplo: açúcar, 1000 g por R$ 5,50. Para 1 kg digite 1000 em gramas.</p>
+      <button className="btn">Salvar ingrediente</button>
+      {i.id && !usado && <Apagar label="Excluir ingrediente" onConfirm={async () => (await remove('ingredientes', i.id)) && done()} />}
+      {i.id && usado && <p className="mute">Este ingrediente é usado em receitas, por isso não pode ser excluído.</p>}
+    </form>
+  )
+}
+
+function PreparoForm({ p, done }) {
+  const ings = [...data.ingredientes].sort(porNome)
+  const [nome, setNome] = useState(p.nome ?? '')
+  const [categoria, setCategoria] = useState(p.categoria ?? 'massa')
+  const [rende, setRende] = useState(p.rende ?? '')
+  const [linhas, setLinhas] = useState(() =>
+    (p.itens || []).map((l) => ({ ing_id: String(l.ing_id), qtd: strn(l.qtd), medida: l.medida || '' })),
+  )
+  const ingDe = (l) => data.ingredientes.find((x) => String(x.id) === l.ing_id)
+  const custoLinha = (l) => {
+    const pu = precoUn(ingDe(l))
+    return pu == null ? null : num(l.qtd) * pu
+  }
+  const total = r2(linhas.reduce((t, l) => t + (custoLinha(l) ?? 0), 0))
+  const faltam = linhas.filter((l) => l.ing_id && num(l.qtd) > 0 && custoLinha(l) == null).length
+  const setL = (i, campo, v) => setLinhas(linhas.map((l, j) => (j === i ? { ...l, [campo]: v } : l)))
+
+  async function salvar(e) {
+    e.preventDefault()
+    const itens = linhas
+      .filter((l) => l.ing_id)
+      .map((l) => ({ ing_id: Number(l.ing_id), qtd: num(l.qtd), medida: l.medida.trim() }))
+    if (await save('preparos', { id: p.id, nome, categoria, rende, itens })) done()
+  }
+
+  return (
+    <form onSubmit={salvar} className="form">
+      <label>
+        Nome da receita
+        <input required value={nome} onChange={(e) => setNome(e.target.value)} />
+      </label>
+      <div className="duas">
+        <label>
+          Tipo
+          <select value={categoria} onChange={(e) => setCategoria(e.target.value)}>
+            {CATEG.map(([k, n]) => (
+              <option key={k} value={k}>{n}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Rendimento
+          <input value={rende} onChange={(e) => setRende(e.target.value)} placeholder="1 forma de 15 cm" />
+        </label>
+      </div>
+      <fieldset>
+        <legend>Ingredientes</legend>
+        {linhas.map((l, i) => {
+          const c = custoLinha(l)
+          return (
+            <div key={i} className="linha-item">
+              <select aria-label="Ingrediente" value={l.ing_id} onChange={(e) => setL(i, 'ing_id', e.target.value)}>
+                <option value="">Escolher ingrediente…</option>
+                {ings.map((x) => (
+                  <option key={x.id} value={x.id}>{x.nome}</option>
+                ))}
+              </select>
+              <div className="tres">
+                <input aria-label="Quantidade" inputMode="decimal" placeholder="Qtd" value={l.qtd} onChange={(e) => setL(i, 'qtd', e.target.value)} />
+                <span className="mute">{ingDe(l)?.unidade ?? ''}</span>
+                <output className="sub">{c == null ? '—' : brl(c)}</output>
+              </div>
+              <input aria-label="Medida da apostila" placeholder="Medida da apostila (ex.: 3 xícaras)" value={l.medida} onChange={(e) => setL(i, 'medida', e.target.value)} />
+              <button type="button" className="link" onClick={() => setLinhas(linhas.filter((_, j) => j !== i))}>Remover ingrediente</button>
+            </div>
+          )
+        })}
+        <button type="button" className="link" onClick={() => setLinhas([...linhas, { ing_id: '', qtd: '', medida: '' }])}>
+          Adicionar ingrediente
+        </button>
+      </fieldset>
+      <dl className="resumo">
+        <div className="destaque"><dt>Custo da receita</dt><dd>{brl(total)}</dd></div>
+      </dl>
+      {faltam > 0 && <p className="erro">Faltam os preços de {faltam} {faltam === 1 ? 'ingrediente' : 'ingredientes'}. Informe em Custos, Ingredientes.</p>}
+      <button className="btn">Salvar receita</button>
+      {p.id && <Apagar label="Excluir receita" onConfirm={async () => (await remove('preparos', p.id)) && done()} />}
+    </form>
+  )
+}
+
+function Custos() {
+  const [aba, setAba] = useState('receitas')
+  const [sheet, setSheet] = useState(null)
+  const receitas = aba === 'receitas'
+  const ings = [...data.ingredientes].sort(porNome)
+  const semPreco = ings.filter((i) => precoUn(i) == null).length
+  const vazio = data.ingredientes.length === 0 && data.preparos.length === 0
+
+  async function carregar() {
+    const existentes = data.ingredientes
+    const faltando = INGREDIENTES.filter(([n]) => !existentes.some((e) => e.nome === n))
+    let todos = existentes
+    if (faltando.length) {
+      const novos = await saveMany('ingredientes', faltando.map(([nome, unidade, qtd_emb]) => ({ nome, unidade, qtd_emb })))
+      if (!novos) return
+      todos = [...existentes, ...novos]
+    }
+    const id = (n) => todos.find((x) => x.nome === n).id
+    await saveMany(
+      'preparos',
+      PREPAROS.map(([nome, categoria, rende, ls]) => ({
+        nome, categoria, rende,
+        itens: ls.map(([n, qtd, medida]) => ({ ing_id: id(n), qtd, medida })),
+      })),
+    )
+  }
+  const salvarPreco = (i, v) => {
+    const novo = v.trim() === '' ? null : num(v)
+    if (novo !== (i.preco_emb == null ? null : num(i.preco_emb))) save('ingredientes', { id: i.id, preco_emb: novo })
+  }
+
+  return (
+    <>
+      <Top
+        title="Custos"
+        action={receitas ? 'Nova receita' : 'Novo ingrediente'}
+        onAction={() => setSheet({ tipo: receitas ? 'prep' : 'ing', v: {} })}
+      />
+      <main>
+        <div className="seg" role="group" aria-label="Seção">
+          <button aria-pressed={receitas} onClick={() => setAba('receitas')}>Receitas</button>
+          <button aria-pressed={!receitas} onClick={() => setAba('ingredientes')}>Ingredientes</button>
+        </div>
+        {vazio && (
+          <>
+            <Vazio>Carregue as receitas da apostila (3 massas, 2 caldas, recheios e cobertura) e depois informe o preço de cada ingrediente.</Vazio>
+            <div className="pad"><button className="btn" onClick={carregar}>Carregar receitas da apostila</button></div>
+          </>
+        )}
+        {receitas &&
+          CATEG.map(([cat, nomeCat]) => {
+            const lista = data.preparos.filter((p) => p.categoria === cat).sort(porNome)
+            if (!lista.length) return null
+            return (
+              <section key={cat}>
+                <h2 className="grupo">{nomeCat}</h2>
+                {lista.map((p) => {
+                  const { total, faltam } = custoPreparo(p)
+                  return (
+                    <button key={p.id} className="row item" onClick={() => setSheet({ tipo: 'prep', v: p })}>
+                      <span className="meio">
+                        <strong>{p.nome}</strong>
+                        {p.rende && <span className="mute">Rende {p.rende}</span>}
+                      </span>
+                      <span className="dir">
+                        <b>{brl(total)}</b>
+                        {faltam > 0 && <small>faltam {faltam} preços</small>}
+                      </span>
+                    </button>
+                  )
+                })}
+              </section>
+            )
+          })}
+        {!receitas && ings.length > 0 && (
+          <>
+            <p className="mute pad">
+              {semPreco > 0 ? `${semPreco} sem preço. ` : ''}Digite o preço da embalagem direto no campo, e o custo das receitas se atualiza.
+            </p>
+            {ings.map((i) => (
+              <div key={i.id} className="row ing">
+                <button className="meio-btn" onClick={() => setSheet({ tipo: 'ing', v: i })}>
+                  <strong>{i.nome}</strong>
+                  <span className="mute">Embalagem de {embalagem(i)}, {rotuloPreco(i)}</span>
+                </button>
+                <input
+                  key={`${i.id}-${i.preco_emb}`}
+                  className="preco-ing"
+                  inputMode="decimal"
+                  placeholder="R$"
+                  aria-label={`Preço da embalagem de ${i.nome}`}
+                  defaultValue={strn(i.preco_emb)}
+                  onBlur={(e) => salvarPreco(i, e.target.value)}
+                />
+              </div>
+            ))}
+          </>
+        )}
+      </main>
+      {sheet && (
+        <Sheet
+          title={sheet.tipo === 'prep' ? (sheet.v.id ? 'Editar receita' : 'Nova receita') : sheet.v.id ? 'Editar ingrediente' : 'Novo ingrediente'}
+          onClose={() => setSheet(null)}
+        >
+          {sheet.tipo === 'prep' ? <PreparoForm p={sheet.v} done={() => setSheet(null)} /> : <IngredienteForm i={sheet.v} done={() => setSheet(null)} />}
+        </Sheet>
+      )}
+    </>
+  )
+}
+
 /* ---------- App ---------- */
 
 const ABAS = [
@@ -1006,6 +1302,7 @@ const ABAS = [
   ['clientes', 'Clientes', Clientes],
   ['cardapio', 'Cardápio', Cardapio],
   ['receitas', 'Receitas', Receitas],
+  ['custos', 'Custos', Custos],
   ['caixa', 'Caixa', Caixa],
 ]
 
