@@ -594,6 +594,7 @@ function Agenda() {
           const d = partes(o.entrega)
           const atrasada = abertas && o.entrega < hoje
           const falta = o.valor - o.sinal
+          const custo = custoBolo(o).total
           return (
             <button key={o.id} className="row ordem" onClick={() => setSheet(o)}>
               <span className={'data' + (atrasada ? ' atrasada' : '')}>
@@ -613,6 +614,7 @@ function Agenda() {
               <span className="dir">
                 <b>{brl(o.valor)}</b>
                 {abertas && falta > 0 && <small>falta {brl(falta)}</small>}
+                {custo > 0 && <small>custo {brl(custo)} · sobra {brl(o.valor - custo)}</small>}
               </span>
             </button>
           )
@@ -1002,7 +1004,7 @@ function Caixa() {
       k: 'o' + o.id,
       data: o.entrega,
       texto: o.cliente || 'Sem cliente',
-      sub: o.status === 'entregue' ? 'Encomenda entregue' : 'Sinal recebido',
+      sub: (o.status === 'entregue' ? 'Encomenda entregue' : 'Sinal recebido') + (custoBolo(o).total > 0 ? ` · custo do bolo ${brl(custoBolo(o).total)}` : ''),
       valor: recebido(o),
     }))
   const saidas = gastos.map((g) => ({ k: 'g' + g.id, data: g.data, texto: g.descricao, sub: g.categoria, valor: -g.valor, g }))
@@ -1010,6 +1012,7 @@ function Caixa() {
 
   const totalEntra = entradas.reduce((s, e) => s + e.valor, 0)
   const totalSai = gastos.reduce((s, g) => s + g.valor, 0)
+  const custoBolos = r2(pedidos.reduce((t, o) => t + custoBolo(o).total, 0))
   const aReceber = pedidos.filter((o) => o.status !== 'entregue').reduce((s, o) => s + (o.valor - o.sinal), 0)
 
   return (
@@ -1025,6 +1028,7 @@ function Caixa() {
           <div><dt>Gastos</dt><dd>{brl(totalSai)}</dd></div>
           <div className="destaque"><dt>Sobrou</dt><dd>{brl(totalEntra - totalSai)}</dd></div>
           <div><dt>Ainda a receber das encomendas do mês</dt><dd>{brl(aReceber)}</dd></div>
+          {custoBolos > 0 && <div><dt>Custo estimado dos bolos das encomendas do mês (massa e recheios)</dt><dd>{brl(custoBolos)}</dd></div>}
         </dl>
         {lista.length === 0 && <Vazio>Nada neste mês ainda. Registre um gasto ou uma encomenda para ver o movimento.</Vazio>}
         {lista.map((l) => {
