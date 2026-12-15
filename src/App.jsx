@@ -1655,17 +1655,39 @@ function PreparoForm({ p, done }) {
   )
 }
 
+// guarda a última escolha neste aparelho, para não se perder ao trocar de página
+function useGuardado(chave, inicial) {
+  const [v, setV] = useState(() => {
+    try {
+      const g = localStorage.getItem('niques:' + chave)
+      return g == null ? inicial : JSON.parse(g)
+    } catch {
+      return inicial
+    }
+  })
+  const muda = (x) => {
+    setV(x)
+    try {
+      localStorage.setItem('niques:' + chave, JSON.stringify(x))
+    } catch {
+      /* sem armazenamento: a escolha só vale até sair da página */
+    }
+  }
+  return [v, muda]
+}
+
 function Bolos({ criarCoberturas }) {
   const massas = basesDe(['massa'])
   const recheios = basesDe(['recheio'])
-  const [massa, setMassa] = useState('')
-  const [r1, setR1] = useState('')
-  const [r2n, setR2n] = useState('')
-  const [chant, setChant] = useState(true)
-  const m = massa || massas[0] || ''
+  const [massa, setMassa] = useGuardado('bolo-massa', '')
+  const [r1, setR1] = useGuardado('bolo-recheio1', '')
+  const [r2n, setR2n] = useGuardado('bolo-recheio2', '')
+  const [chant, setChant] = useGuardado('bolo-chantilly', true)
+  // se a receita escolhida foi apagada ou renomeada, volta para a primeira
+  const m = massas.includes(massa) ? massa : massas[0] || ''
   const temCobertura = !!custoGrupo(CHANT, ['cobertura'], 15)
   if (!massas.length) return <Vazio>Carregue as receitas da apostila na aba Receitas para ver o custo dos bolos.</Vazio>
-  const rs = [r1, r2n].filter(Boolean)
+  const rs = [r1, r2n].filter((x) => x && recheios.includes(x))
   return (
     <>
       <div className="form pad">
@@ -1678,14 +1700,14 @@ function Bolos({ criarCoberturas }) {
         <div className="duas">
           <label>
             Recheio <Ajuda k="b_rec" />
-            <select value={r1} onChange={(e) => setR1(e.target.value)}>
+            <select value={recheios.includes(r1) ? r1 : ''} onChange={(e) => setR1(e.target.value)}>
               <option value="">Sem recheio</option>
               {recheios.map((x) => <option key={x}>{x}</option>)}
             </select>
           </label>
           <label>
             Segundo recheio <Ajuda k="b_rec2" />
-            <select value={r2n} onChange={(e) => setR2n(e.target.value)}>
+            <select value={recheios.includes(r2n) ? r2n : ''} onChange={(e) => setR2n(e.target.value)}>
               <option value="">Nenhum</option>
               {recheios.map((x) => <option key={x}>{x}</option>)}
             </select>
@@ -1737,7 +1759,7 @@ function Bolos({ criarCoberturas }) {
 }
 
 function Custos() {
-  const [aba, setAba] = useState('bolos')
+  const [aba, setAba] = useGuardado('custos-aba', 'bolos')
   const [sheet, setSheet] = useState(null)
   const bolos = aba === 'bolos'
   const receitas = aba === 'receitas'
