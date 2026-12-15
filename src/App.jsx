@@ -399,9 +399,10 @@ const AJUDA = {
  "p_rende": [
   "Rendimento",
   [
-   "Quanto a receita rende.",
-   "Exemplo: 1 forma de 15 cm.",
-   "É só uma anotação para você, não muda a conta."
+   "Escolha o tamanho da forma que esta receita enche.",
+   "Por enquanto, as receitas da apostila são para a forma de 15 cm.",
+   "Quando ela descobrir as quantidades de outro tamanho, é só criar a receita e escolher o tamanho aqui.",
+   "O app usa esse tamanho para calcular o custo dos bolos. Para calda ou recheio que não depende da forma, escolha Não se aplica."
   ]
  ],
  "p_ing": [
@@ -1578,7 +1579,8 @@ function PreparoForm({ p, done }) {
   const ings = [...data.ingredientes].sort(porNome)
   const [nome, setNome] = useState(p.nome ?? '')
   const [categoria, setCategoria] = useState(p.categoria ?? 'massa')
-  const [rende, setRende] = useState(p.rende ?? '')
+  const [rende, setRende] = useState(p.id ? p.rende ?? '' : `1 forma de ${TAMANHOS[1]} cm`)
+  const opcoesRende = [...TAMANHOS.map((t) => `1 forma de ${t} cm`), ...(rende && !TAMANHOS.some((t) => rende === `1 forma de ${t} cm`) ? [rende] : [])]
   const [linhas, setLinhas] = useState(() =>
     (p.itens || []).map((l) => ({ ing_id: String(l.ing_id), qtd: strn(l.qtd), medida: l.medida || '' })),
   )
@@ -1616,7 +1618,10 @@ function PreparoForm({ p, done }) {
         </label>
         <label>
           Rendimento <Ajuda k="p_rende" />
-          <input value={rende} onChange={(e) => setRende(e.target.value)} placeholder="1 forma de 15 cm" />
+          <select value={rende} onChange={(e) => setRende(e.target.value)}>
+            <option value="">Não se aplica</option>
+            {opcoesRende.map((o) => <option key={o}>{o}</option>)}
+          </select>
         </label>
       </div>
       <fieldset>
