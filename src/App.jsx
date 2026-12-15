@@ -614,7 +614,12 @@ function Agenda() {
               <span className="dir">
                 <b>{brl(o.valor)}</b>
                 {abertas && falta > 0 && <small>falta {brl(falta)}</small>}
-                {custo > 0 && <small>custo {brl(custo)} · sobra {brl(o.valor - custo)}</small>}
+                {custo > 0 && (
+                  <>
+                    <small>custo {brl(custo)}</small>
+                    <small>sobra {brl(o.valor - custo)}</small>
+                  </>
+                )}
               </span>
             </button>
           )
