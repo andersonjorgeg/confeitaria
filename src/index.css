@@ -186,3 +186,7 @@ a.btn { text-decoration: none; }
 .custo-bolo p { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0; }
 .custo-bolo .total { border-top: 1px solid var(--line); padding-top: 6px; }
 .custo-bolo .dica { display: block; }
+
+.bolo-tam { margin: 0 16px 12px; }
+.bolo-tam h3 { display: flex; justify-content: space-between; font-size: 1.1rem; }
+.bolo-tam h3 b { color: var(--berry); }

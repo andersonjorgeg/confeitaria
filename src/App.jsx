@@ -242,28 +242,54 @@ function Confirmacao({ o, done }) {
   )
 }
 
-/* custo estimado do bolo: massa + recheios, a partir das receitas de Custos */
+/* custo do bolo: massa + recheios + chantilly, a partir das receitas de Custos.
+   Se ela criou uma receita para o tamanho (ex.: "Massa de baunilha 20 cm"), usa essa;
+   senão, escala pela área a partir da de 15 cm. */
 const plano = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+const CM = /\s*(\d+(?:[.,]\d+)?)\s*cm/i
+const tamDe = (p) => {
+  const m = CM.exec(p.nome) || CM.exec(p.rende || '')
+  return m ? Number(m[1].replace(',', '.')) : 15
+}
+const baseDe = (p) => p.nome.replace(new RegExp(CM.source, 'ig'), '').replace(/\s+/g, ' ').trim()
+const basesDe = (cats) => [...new Set(data.preparos.filter((p) => cats.includes(p.categoria)).map(baseDe))].sort((a, b) => a.localeCompare(b))
+function custoGrupo(base, cats, cm) {
+  // a cobertura antiga (1 litro, sem tamanho) não serve para custo por bolo
+  const v = data.preparos.filter((p) => cats.includes(p.categoria) && p.nome !== CHANT && plano(baseDe(p)) === plano(base))
+  if (!v.length) return null
+  const exato = v.find((p) => tamDe(p) === cm)
+  const ref = exato || v.find((p) => tamDe(p) === 15) || v[0]
+  const c = custoPreparo(ref)
+  return { nome: base, custo: r2(exato ? c.total : c.total * (cm / tamDe(ref)) ** 2), faltam: c.faltam, area: !exato }
+}
+function achaBase(txt, cats) {
+  const t = plano(txt).trim()
+  return t ? basesDe(cats).find((b) => plano(b).includes(t) || t.includes(plano(b))) : undefined
+}
+const CHANT = 'Cobertura de chantilly'
 function custoBolo({ tamanho = '', sabor = '', recheio = '' }) {
-  const cm = Number((/(\d+(?:[.,]\d+)?)\s*cm/i.exec(tamanho) || [])[1]?.replace(',', '.'))
-  const fator = cm > 0 ? r2((cm / 15) ** 2) : 1
+  const m = CM.exec(tamanho)
+  const cm = m ? Number(m[1].replace(',', '.')) : 15
   const partes = []
   const sem = []
-  const acha = (txt, cats) => {
-    const t = plano(txt).trim()
-    return t ? data.preparos.find((p) => cats.includes(p.categoria) && (plano(p.nome).includes(t) || t.includes(plano(p.nome)))) : null
+  const poe = (nome, g, mult) => {
+    if (!g) return sem.push(nome)
+    partes.push({ ...g, custo: r2(g.custo * mult) })
   }
-  const poe = (nome, p, mult) => {
-    if (!p) return sem.push(nome)
-    const c = custoPreparo(p)
-    partes.push({ nome: p.nome, custo: r2(c.total * fator * mult), faltam: c.faltam })
+  if (sabor.trim()) {
+    const b = achaBase(sabor, ['massa'])
+    poe(sabor.trim(), b && custoGrupo(b, ['massa'], cm), 1)
   }
-  if (sabor.trim()) poe(sabor.trim(), acha(sabor, ['massa']), 1)
   const rs = listaDe(recheio)
   for (const r of rs) {
-    for (const x of r.split(/\s+com\s+/i)) poe(x.trim(), acha(x, ['recheio', 'outro']), 1 / rs.length)
+    for (const x of r.split(/\s+com\s+/i)) {
+      const b = achaBase(x, ['recheio', 'outro'])
+      poe(x.trim(), b && custoGrupo(b, ['recheio', 'outro'], cm), 1 / rs.length)
+    }
   }
-  return { fator, partes, sem, total: r2(partes.reduce((t, x) => t + x.custo, 0)) }
+  const ch = custoGrupo(CHANT, ['cobertura'], cm)
+  if (ch && partes.length) partes.push(ch)
+  return { cm, partes, sem, total: r2(partes.reduce((t, x) => t + x.custo, 0)) }
 }
 
 function CustoBolo({ vivo, valor }) {
@@ -276,12 +302,12 @@ function CustoBolo({ vivo, valor }) {
     <section className="custo-bolo">
       <h3>Custo estimado do bolo</h3>
       {c.partes.map((x, i) => (
-        <p key={i}><span>{x.nome}</span><b>{brl(x.custo)}</b></p>
+        <p key={i}><span>{x.nome}{x.area ? ' *' : ''}</span><b>{brl(x.custo)}</b></p>
       ))}
       <p className="total"><span>Custo do bolo</span><b>{brl(c.total)}</b></p>
       {num(valor) > 0 && <p><span>Sobra do valor total (sem contar itens e extras)</span><b>{brl(lucro)}</b></p>}
       <p className="mute dica">
-        Tamanho x{String(c.fator).replace('.', ',')} da forma de 15 cm.
+        {c.partes.some((x) => x.area) && '* estimado pela área, a partir da receita de 15 cm (crie a receita desse tamanho em Custos para ficar exato).'}
         {c.sem.length > 0 && ` Sem receita em Custos: ${c.sem.join(', ')}.`}
         {faltam && ' Alguns ingredientes ainda estão sem preço.'}
       </p>
@@ -1104,10 +1130,16 @@ const PREPAROS = [
   ['Doce de leite', 'recheio', '', [['Leite condensado', 1, '1 lata']]],
   ['Mousse de limão', 'recheio', '', [['Leite condensado', 1, '1 leite condensado'], ['Creme de leite', 2, '2 creme de leite'], ['Limão', 3, '3 limões']]],
   ['Mousse de maracujá', 'recheio', '', [['Leite condensado', 1, '1 leite condensado'], ['Creme de leite', 2, '2 creme de leite'], ['Maracujá', 2, '2 maracujás']]],
-  ['Cobertura de chantilly', 'cobertura', '', [['Chantilly', 1000, 'quantidade não informada: considerei 1 litro'], ['Leite em pó', 40, '4 colheres de sopa']]],
+  ['Cobertura de chantilly (1 litro)', 'cobertura', '1 litro', [['Chantilly', 1000, 'quantidade não informada: considerei 1 litro'], ['Leite em pó', 40, '4 colheres de sopa']]],
   ['Morangos desidratados', 'outro', '', [['Morango', 300, 'quantidade não informada: considerei 300 g'], ['Açúcar', 25, '2 a 3 colheres']]],
 ]
 
+const TAMANHOS = [13, 15, 20, 25, 30]
+// estimativa de mercado: ~200 ml de chantilly líquido para um bolo de 15 cm, proporcional à área da forma
+const COBERTURAS = TAMANHOS.map((cm) => {
+  const ml = Math.round((200 * (cm / 15) ** 2) / 10) * 10
+  return [`${CHANT} ${cm} cm`, 'cobertura', `1 forma de ${cm} cm (estimativa)`, [['Chantilly', ml, 'estimativa de mercado'], ['Leite em pó', Math.round(ml * 0.04), '4 colheres por litro']]]
+})
 const precoUn = (i) => (i && num(i.preco_emb) > 0 && num(i.qtd_emb) > 0 ? num(i.preco_emb) / num(i.qtd_emb) : null)
 function embalagem(i) {
   const q = num(i.qtd_emb)
@@ -1256,9 +1288,91 @@ function PreparoForm({ p, done }) {
   )
 }
 
+function Bolos({ criarCoberturas }) {
+  const massas = basesDe(['massa'])
+  const recheios = basesDe(['recheio'])
+  const [massa, setMassa] = useState('')
+  const [r1, setR1] = useState('')
+  const [r2n, setR2n] = useState('')
+  const [chant, setChant] = useState(true)
+  const m = massa || massas[0] || ''
+  const temCobertura = !!custoGrupo(CHANT, ['cobertura'], 15)
+  if (!massas.length) return <Vazio>Carregue as receitas da apostila na aba Receitas para ver o custo dos bolos.</Vazio>
+  const rs = [r1, r2n].filter(Boolean)
+  return (
+    <>
+      <div className="form pad">
+        <label>
+          Massa
+          <select value={m} onChange={(e) => setMassa(e.target.value)}>
+            {massas.map((x) => <option key={x}>{x}</option>)}
+          </select>
+        </label>
+        <div className="duas">
+          <label>
+            Recheio
+            <select value={r1} onChange={(e) => setR1(e.target.value)}>
+              <option value="">Sem recheio</option>
+              {recheios.map((x) => <option key={x}>{x}</option>)}
+            </select>
+          </label>
+          <label>
+            Segundo recheio
+            <select value={r2n} onChange={(e) => setR2n(e.target.value)}>
+              <option value="">Nenhum</option>
+              {recheios.map((x) => <option key={x}>{x}</option>)}
+            </select>
+          </label>
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={chant} onChange={(e) => setChant(e.target.checked)} />
+          Cobertura de chantilly
+        </label>
+      </div>
+      {chant && !temCobertura && (
+        <div className="pad">
+          <p className="mute">Falta o chantilly por tamanho. Posso criar com uma estimativa de mercado, e depois ela ajusta em Receitas.</p>
+          <button className="btn" onClick={criarCoberturas}>Criar chantilly por tamanho</button>
+        </div>
+      )}
+      {TAMANHOS.map((cm) => {
+        const linhas = []
+        const g = custoGrupo(m, ['massa'], cm)
+        if (g) linhas.push(g)
+        for (const r of rs) {
+          const x = custoGrupo(r, ['recheio'], cm)
+          if (x) linhas.push({ ...x, custo: r2(x.custo / rs.length) })
+        }
+        if (chant) {
+          const x = custoGrupo(CHANT, ['cobertura'], cm)
+          if (x) linhas.push({ ...x, nome: 'Chantilly' })
+        }
+        const total = r2(linhas.reduce((t, x) => t + x.custo, 0))
+        const falta = linhas.some((x) => x.faltam > 0)
+        const venda = data.menu_items.find((x) => x.tipo === 'tamanho' && x.preco > 0 && new RegExp(`\\b${cm}\\s*cm`, 'i').test(x.nome))
+        return (
+          <section key={cm} className="custo-bolo bolo-tam">
+            <h3>Bolo {cm} cm <b>{brl(total)}</b></h3>
+            {linhas.map((x, i) => (
+              <p key={i}><span>{x.nome}{x.area ? ' *' : ''}</span><b>{brl(x.custo)}</b></p>
+            ))}
+            {venda && <p className="total"><span>Preço de venda {brl(venda.preco)}, sobra</span><b>{brl(venda.preco - total)}</b></p>}
+            {falta && <p className="erro">Faltam preços de ingredientes: o custo está menor que o real.</p>}
+          </section>
+        )
+      })}
+      <p className="mute dica pad">
+        * estimado pela área da forma, a partir da receita de 15 cm. Para ficar exato, crie em Receitas a receita desse tamanho (ex.: "Massa de baunilha 20 cm"), que o app passa a usar.
+        Conta massa, recheio e chantilly, sem embalagem, topo, gás nem mão de obra.
+      </p>
+    </>
+  )
+}
+
 function Custos() {
-  const [aba, setAba] = useState('receitas')
+  const [aba, setAba] = useState('bolos')
   const [sheet, setSheet] = useState(null)
+  const bolos = aba === 'bolos'
   const receitas = aba === 'receitas'
   const ings = [...data.ingredientes].sort(porNome)
   const semPreco = ings.filter((i) => precoUn(i) == null).length
@@ -1282,6 +1396,19 @@ function Custos() {
       })),
     )
   }
+  async function criarCoberturas() {
+    const ing = (n) => data.ingredientes.find((x) => x.nome === n)
+    if (!ing('Chantilly') || !ing('Leite em pó')) return
+    const antiga = data.preparos.find((p) => p.nome === CHANT)
+    if (antiga) await save('preparos', { id: antiga.id, nome: `${CHANT} (1 litro)`, rende: antiga.rende || '1 litro' })
+    await saveMany(
+      'preparos',
+      COBERTURAS.filter(([n]) => !data.preparos.some((p) => p.nome === n)).map(([nome, categoria, rende, ls]) => ({
+        nome, categoria, rende,
+        itens: ls.map(([n, qtd, medida]) => ({ ing_id: ing(n).id, qtd, medida })),
+      })),
+    )
+  }
   const salvarPreco = (i, v) => {
     const novo = v.trim() === '' ? null : num(v)
     if (novo !== (i.preco_emb == null ? null : num(i.preco_emb))) save('ingredientes', { id: i.id, preco_emb: novo })
@@ -1291,13 +1418,14 @@ function Custos() {
     <>
       <Top
         title="Custos"
-        action={receitas ? 'Nova receita' : 'Novo ingrediente'}
+        action={bolos ? undefined : receitas ? 'Nova receita' : 'Novo ingrediente'}
         onAction={() => setSheet({ tipo: receitas ? 'prep' : 'ing', v: {} })}
       />
       <main>
         <div className="seg" role="group" aria-label="Seção">
+          <button aria-pressed={bolos} onClick={() => setAba('bolos')}>Bolos</button>
           <button aria-pressed={receitas} onClick={() => setAba('receitas')}>Receitas</button>
-          <button aria-pressed={!receitas} onClick={() => setAba('ingredientes')}>Ingredientes</button>
+          <button aria-pressed={aba === 'ingredientes'} onClick={() => setAba('ingredientes')}>Ingredientes</button>
         </div>
         {vazio && (
           <>
@@ -1330,7 +1458,8 @@ function Custos() {
               </section>
             )
           })}
-        {!receitas && ings.length > 0 && (
+        {bolos && !vazio && <Bolos criarCoberturas={criarCoberturas} />}
+        {aba === 'ingredientes' && ings.length > 0 && (
           <>
             <p className="mute pad">
               {semPreco > 0 ? `${semPreco} sem preço. ` : ''}Digite o preço da embalagem direto no campo, e o custo das receitas se atualiza.
