@@ -1009,15 +1009,18 @@ function Caixa() {
       k: 'o' + o.id,
       data: o.entrega,
       texto: o.cliente || 'Sem cliente',
-      sub: (o.status === 'entregue' ? 'Encomenda entregue' : 'Sinal recebido') + (custoBolo(o).total > 0 ? ` · custo do bolo ${brl(custoBolo(o).total)}` : ''),
+      sub: o.status === 'entregue' ? 'Encomenda entregue' : 'Sinal recebido',
       valor: recebido(o),
     }))
   const saidas = gastos.map((g) => ({ k: 'g' + g.id, data: g.data, texto: g.descricao, sub: g.categoria, valor: -g.valor, g }))
-  const lista = [...entradas, ...saidas].sort((a, b) => b.data.localeCompare(a.data))
+  const materiais = pedidos
+    .filter((o) => custoBolo(o).total > 0)
+    .map((o) => ({ k: 'm' + o.id, data: o.entrega, texto: o.cliente || 'Sem cliente', sub: 'Materiais do bolo (estimado)', valor: -custoBolo(o).total }))
+  const lista = [...entradas, ...saidas, ...materiais].sort((a, b) => b.data.localeCompare(a.data))
 
   const totalEntra = entradas.reduce((s, e) => s + e.valor, 0)
   const totalSai = gastos.reduce((s, g) => s + g.valor, 0)
-  const custoBolos = r2(pedidos.reduce((t, o) => t + custoBolo(o).total, 0))
+  const custoBolos = r2(-materiais.reduce((t, m) => t + m.valor, 0))
   const aReceber = pedidos.filter((o) => o.status !== 'entregue').reduce((s, o) => s + (o.valor - o.sinal), 0)
 
   return (
@@ -1030,10 +1033,10 @@ function Caixa() {
         </label>
         <dl className="resumo">
           <div><dt>Recebido em {mesExtenso(mes)}</dt><dd>{brl(totalEntra)}</dd></div>
-          <div><dt>Gastos</dt><dd>{brl(totalSai)}</dd></div>
-          <div className="destaque"><dt>Sobrou</dt><dd>{brl(totalEntra - totalSai)}</dd></div>
+          <div><dt>Gastos lançados</dt><dd>{brl(totalSai)}</dd></div>
+          {custoBolos > 0 && <div><dt>Materiais dos bolos (estimado)</dt><dd>{brl(custoBolos)}</dd></div>}
+          <div className="destaque"><dt>Sobrou</dt><dd>{brl(totalEntra - totalSai - custoBolos)}</dd></div>
           <div><dt>Ainda a receber das encomendas do mês</dt><dd>{brl(aReceber)}</dd></div>
-          {custoBolos > 0 && <div><dt>Custo estimado dos bolos das encomendas do mês (massa e recheios)</dt><dd>{brl(custoBolos)}</dd></div>}
         </dl>
         {lista.length === 0 && <Vazio>Nada neste mês ainda. Registre um gasto ou uma encomenda para ver o movimento.</Vazio>}
         {lista.map((l) => {
@@ -1056,6 +1059,7 @@ function Caixa() {
             <div key={l.k} className="row mov">{corpo}</div>
           )
         })}
+        {custoBolos > 0 && <p className="mute dica pad">Os materiais dos bolos são uma estimativa (massa e recheios) e já descontam do "Sobrou". Se ela também lançar a compra desses ingredientes como gasto, o valor entra duas vezes.</p>}
         <Conta />
       </main>
       {sheet && (
