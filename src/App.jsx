@@ -1439,7 +1439,7 @@ function Caixa() {
   // o sinal conta no mês em que entrou; o restante, no mês da entrega
   const entradas = []
   for (const o of todos) {
-    const base = { texto: o.cliente || 'Sem cliente' }
+    const base = { texto: o.cliente || 'Sem cliente', extra: `Total da encomenda (sem gastos): ${brl(o.valor)}` }
     if (o.sinal > 0 && doMes(dataSinalDe(o))) {
       entradas.push({ ...base, k: 's' + o.id, data: dataSinalDe(o), sub: 'Sinal recebido', valor: o.sinal })
     }
@@ -1483,6 +1483,7 @@ function Caixa() {
               <span className="meio">
                 <strong>{l.texto}</strong>
                 <span className="mute">{l.sub}</span>
+                {l.extra && <span className="total-enc">{l.extra}</span>}
               </span>
               <span className={'dir ' + (l.valor < 0 ? 'sai' : 'entra')}>
                 <b>{l.valor < 0 ? '−' : '+'} {brl(Math.abs(l.valor))}</b>

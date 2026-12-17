@@ -203,3 +203,5 @@ a.btn { text-decoration: none; }
 .tres:has(.mini) { align-items: end; grid-template-columns: 1fr 1.3fr 1fr; }
 .form .check .preco-adic { width: 104px; }
 .form .check .preco-adic input.preco { width: 100%; }
+
+.total-enc { font-size: 14px; font-weight: 700; color: var(--pist); }
