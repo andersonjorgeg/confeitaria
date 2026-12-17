@@ -878,14 +878,17 @@ function OrderForm({ o, done }) {
                 <span>{a.nome}{a.detalhe ? ` (${a.detalhe})` : ''}</span>
               </label>
               {a.nome in adic ? (
-                <input
-                  className="preco"
-                  inputMode="decimal"
-                  placeholder="R$"
-                  aria-label={`Preço de ${a.nome} nesta encomenda`}
-                  value={adic[a.nome]}
-                  onChange={(e) => mudarPreco(a.nome, e.target.value)}
-                />
+                <label className="mini preco-adic">
+                  <span>Preço (R$)</span>
+                  <input
+                    className="preco"
+                    inputMode="decimal"
+                    placeholder="R$"
+                    aria-label={`Preço de ${a.nome} nesta encomenda`}
+                    value={adic[a.nome]}
+                    onChange={(e) => mudarPreco(a.nome, e.target.value)}
+                  />
+                </label>
               ) : (
                 <span className="mute">{a.preco != null ? brl(a.preco) : 'consultar'}</span>
               )}
@@ -897,13 +900,28 @@ function OrderForm({ o, done }) {
         <legend>Doces e outros itens por unidade <Ajuda k="itens" /></legend>
         {linhas.map((l, i) => (
           <div key={i} className="linha-item">
-            <input aria-label="Item" list="dl-item" autoComplete="off" placeholder="Item (ex.: Cupcake)" value={l.nome} onChange={(e) => mudarLinha(i, 'nome', e.target.value)} />
+            <label className="mini">
+              <span>Item</span>
+              <input aria-label="Item" list="dl-item" autoComplete="off" placeholder="Ex.: Cupcake" value={l.nome} onChange={(e) => mudarLinha(i, 'nome', e.target.value)} />
+            </label>
             <div className="tres">
-              <input aria-label="Quantidade" inputMode="numeric" placeholder="Qtd" value={l.qtd} onChange={(e) => mudarLinha(i, 'qtd', e.target.value)} />
-              <input aria-label="Preço de cada unidade" inputMode="decimal" placeholder="R$ cada" value={l.preco} onChange={(e) => mudarLinha(i, 'preco', e.target.value)} />
-              <output className="sub">{brl(sub(l))}</output>
+              <label className="mini">
+                <span>Quantidade</span>
+                <input aria-label="Quantidade" inputMode="numeric" placeholder="Ex.: 10" value={l.qtd} onChange={(e) => mudarLinha(i, 'qtd', e.target.value)} />
+              </label>
+              <label className="mini">
+                <span>Preço de cada (R$)</span>
+                <input aria-label="Preço de cada unidade" inputMode="decimal" placeholder="Ex.: 3,00" value={l.preco} onChange={(e) => mudarLinha(i, 'preco', e.target.value)} />
+              </label>
+              <div className="mini">
+                <span>Total</span>
+                <output className="sub">{brl(sub(l))}</output>
+              </div>
             </div>
-            <input aria-label="Detalhe do item" placeholder="Detalhe (sabor, forma, recheio)" value={l.detalhe} onChange={(e) => mudarLinha(i, 'detalhe', e.target.value)} />
+            <label className="mini">
+              <span>Detalhe (opcional)</span>
+              <input aria-label="Detalhe do item" placeholder="Sabor, forma, recheio" value={l.detalhe} onChange={(e) => mudarLinha(i, 'detalhe', e.target.value)} />
+            </label>
             <button type="button" className="link" onClick={() => tirarLinha(i)}>Remover item</button>
           </div>
         ))}
@@ -1630,18 +1648,30 @@ function PreparoForm({ p, done }) {
           const c = custoLinha(l)
           return (
             <div key={i} className="linha-item">
-              <select aria-label="Ingrediente" value={l.ing_id} onChange={(e) => setL(i, 'ing_id', e.target.value)}>
-                <option value="">Escolher ingrediente…</option>
-                {ings.map((x) => (
-                  <option key={x.id} value={x.id}>{x.nome}</option>
-                ))}
-              </select>
+              <label className="mini">
+                <span>Ingrediente</span>
+                <select aria-label="Ingrediente" value={l.ing_id} onChange={(e) => setL(i, 'ing_id', e.target.value)}>
+                  <option value="">Escolher ingrediente…</option>
+                  {ings.map((x) => (
+                    <option key={x.id} value={x.id}>{x.nome}</option>
+                  ))}
+                </select>
+              </label>
               <div className="tres">
-                <input aria-label="Quantidade" inputMode="decimal" placeholder="Qtd" value={l.qtd} onChange={(e) => setL(i, 'qtd', e.target.value)} />
-                <span className="mute">{ingDe(l)?.unidade ?? ''}</span>
-                <output className="sub">{c == null ? '—' : brl(c)}</output>
+                <label className="mini">
+                  <span>Quantidade{ingDe(l) ? ` (${ingDe(l).unidade})` : ''}</span>
+                  <input aria-label="Quantidade" inputMode="decimal" placeholder="Ex.: 270" value={l.qtd} onChange={(e) => setL(i, 'qtd', e.target.value)} />
+                </label>
+                <span />
+                <div className="mini">
+                  <span>Custo</span>
+                  <output className="sub">{c == null ? '—' : brl(c)}</output>
+                </div>
               </div>
-              <input aria-label="Medida da apostila" placeholder="Medida da apostila (ex.: 3 xícaras)" value={l.medida} onChange={(e) => setL(i, 'medida', e.target.value)} />
+              <label className="mini">
+                <span>Medida da apostila (só para lembrar)</span>
+                <input aria-label="Medida da apostila" placeholder="Ex.: 3 xícaras" value={l.medida} onChange={(e) => setL(i, 'medida', e.target.value)} />
+              </label>
               <button type="button" className="link" onClick={() => setLinhas(linhas.filter((_, j) => j !== i))}>Remover ingrediente</button>
             </div>
           )
