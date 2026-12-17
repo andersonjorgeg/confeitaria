@@ -110,6 +110,9 @@ const adicionaisDe = (v) =>
   })
 const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR')
 const nomeCliente = (id) => data.clients.find((c) => c.id === id)?.nome
+// dia em que o sinal entrou; encomendas antigas, sem essa data, usam o dia em que foram cadastradas
+const dataSinalDe = (o) => o.data_sinal || (o.created_at || o.entrega).slice(0, 10)
+const temDataSinal = () => !data.orders.length || 'data_sinal' in data.orders[0]
 const comCliente = (o) => ({ ...o, cliente: nomeCliente(o.client_id) })
 
 const Vazio = ({ children }) => <p className="vazio">{children}</p>
@@ -230,6 +233,14 @@ const AJUDA = {
    "Deixe vazio enquanto ele não pagou.",
    "Quando o dinheiro entrar, digite o valor ou toque em \"Já recebi o sinal\" (50% do total).",
    "O que está aqui conta como dinheiro recebido no Caixa e aparece na mensagem como \"Sinal pago\"."
+  ]
+ ],
+ "data_sinal": [
+  "Data em que o sinal entrou",
+  [
+   "O dia em que o cliente pagou o sinal.",
+   "O Caixa conta o sinal no mês dessa data, mesmo que a entrega seja em outro mês.",
+   "O restante é contado no mês da entrega, quando a encomenda for marcada como Entregue."
   ]
  ],
  "situacao": [
@@ -689,6 +700,7 @@ function OrderForm({ o, done }) {
   const [vivo, setVivo] = useState({ tamanho: o.tamanho ?? '', sabor: o.sabor ?? '', recheio: o.recheio ?? '' })
   const [valor, setValor] = useState(str(o.valor))
   const [sinal, setSinal] = useState(str(o.sinal))
+  const [dataSinal, setDataSinal] = useState(o.id ? dataSinalDe(o) : today())
   const [salvo, setSalvo] = useState(null)
   const [novo, setNovo] = useState('')
   // adic: { nome: 'preço digitado' } dos adicionais marcados nesta encomenda
@@ -792,6 +804,8 @@ function OrderForm({ o, done }) {
       .map((l) => ({ nome: l.nome.trim(), qtd: num(l.qtd), preco: l.preco.trim() === '' ? null : num(l.preco), detalhe: l.detalhe.trim() }))
     if (itens.length || o.itens?.length) row.itens = itens
     if (f.horario || o.horario) row.horario = f.horario
+    // só envia se a coluna já existe no banco (SQL data_sinal.sql)
+    if (temDataSinal()) row.data_sinal = num(f.sinal) > 0 ? dataSinal || today() : null
     if (Object.keys(adic).length || o.adicionais) {
       row.adicionais = Object.entries(adic).map(([n, p]) => `${n}=${p.trim() === '' ? '' : r2(num(p))}`).join(' + ')
     }
@@ -940,6 +954,12 @@ function OrderForm({ o, done }) {
           <input name="sinal" inputMode="decimal" value={sinal} onChange={(e) => setSinal(e.target.value)} />
         </label>
       </div>
+      {num(sinal) > 0 && (
+        <label>
+          Data em que o sinal entrou <Ajuda k="data_sinal" />
+          <input type="date" value={dataSinal} onChange={(e) => setDataSinal(e.target.value)} />
+        </label>
+      )}
       <p className="mute dica">
         Preencha o sinal só quando o pagamento entrar.
         {num(valor) > 0 && num(sinal) === 0 && (
@@ -1411,19 +1431,23 @@ function Conta() {
 function Caixa() {
   const [mes, setMes] = useState(today().slice(0, 7))
   const [sheet, setSheet] = useState(null)
-  const pedidos = data.orders.filter((o) => o.entrega.startsWith(mes)).map(comCliente)
-  const gastos = data.expenses.filter((g) => g.data.startsWith(mes))
-  const recebido = (o) => (o.status === 'entregue' ? o.valor : o.sinal)
+  const doMes = (d) => d.startsWith(mes)
+  const todos = data.orders.map(comCliente)
+  const pedidos = todos.filter((o) => doMes(o.entrega))
+  const gastos = data.expenses.filter((g) => doMes(g.data))
 
-  const entradas = pedidos
-    .filter((o) => recebido(o) > 0)
-    .map((o) => ({
-      k: 'o' + o.id,
-      data: o.entrega,
-      texto: o.cliente || 'Sem cliente',
-      sub: o.status === 'entregue' ? 'Encomenda entregue' : 'Sinal recebido',
-      valor: recebido(o),
-    }))
+  // o sinal conta no mês em que entrou; o restante, no mês da entrega
+  const entradas = []
+  for (const o of todos) {
+    const base = { texto: o.cliente || 'Sem cliente' }
+    if (o.sinal > 0 && doMes(dataSinalDe(o))) {
+      entradas.push({ ...base, k: 's' + o.id, data: dataSinalDe(o), sub: 'Sinal recebido', valor: o.sinal })
+    }
+    const resto = o.valor - o.sinal
+    if (o.status === 'entregue' && resto > 0 && doMes(o.entrega)) {
+      entradas.push({ ...base, k: 'r' + o.id, data: o.entrega, sub: o.sinal > 0 ? 'Restante da encomenda entregue' : 'Encomenda entregue', valor: resto })
+    }
+  }
   const saidas = gastos.map((g) => ({ k: 'g' + g.id, data: g.data, texto: g.descricao, sub: g.categoria, valor: -g.valor, g }))
   const materiais = pedidos
     .filter((o) => custoBolo(o).total > 0)

@@ -25,6 +25,7 @@ create table orders (
   sinal numeric(10,2) not null default 0,
   status text not null default 'pedido' check (status in ('pedido','producao','pronto','entregue')),
   obs text,
+  data_sinal date,
   created_at timestamptz not null default now()
 );
 
