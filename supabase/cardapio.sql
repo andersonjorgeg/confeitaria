@@ -28,3 +28,12 @@ alter table orders add column if not exists horario text;
 insert into menu_items (tipo, nome, detalhe, preco)
 select 'item', 'Morango da marmita', '', 20
 where not exists (select 1 from menu_items where nome = 'Morango da marmita');
+
+-- Embalagens do bolo (adicionais cobrados do cliente). No SQL Editor não há usuário logado,
+-- então o user_id é copiado de um item que já existe. Mais simples: botão "Adicionar embalagens do bolo" no app.
+insert into menu_items (user_id, tipo, nome, detalhe, preco)
+select m.user_id, 'adicional', e.nome, '', e.preco
+from (select user_id from menu_items limit 1) m,
+     (values ('Embalagem bolo 13 cm', null::numeric), ('Embalagem bolo 15 cm', 8), ('Embalagem bolo 20 cm', null),
+             ('Embalagem bolo 25 cm', null), ('Embalagem bolo 30 cm', null)) as e(nome, preco)
+where not exists (select 1 from menu_items x where x.nome = e.nome);

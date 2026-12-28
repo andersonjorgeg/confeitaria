@@ -1272,6 +1272,11 @@ const PADRAO = [
   ['adicional', 'Topo simples', '', 10],
   ['adicional', 'Adicionais de frutas', 'a partir de', 10],
   ['adicional', 'Topo de bolo 3D'],
+  ['adicional', 'Embalagem bolo 13 cm'],
+  ['adicional', 'Embalagem bolo 15 cm', '', 8],
+  ['adicional', 'Embalagem bolo 20 cm'],
+  ['adicional', 'Embalagem bolo 25 cm'],
+  ['adicional', 'Embalagem bolo 30 cm'],
   ['item', 'Bolo na marmita', '', 4.5],
   ['item', 'Brownie', '', 4.5],
   ['item', 'Cupcake', '', 4],
@@ -1318,8 +1323,8 @@ function MenuForm({ m, done }) {
 function Cardapio() {
   const [sheet, setSheet] = useState(null)
   const itens = data.menu_items
-  const carregar = (tipo) =>
-    saveMany('menu_items', PADRAO.filter((p) => !tipo || p[0] === tipo).map(([tipo, nome, detalhe = '', preco = null]) => ({ tipo, nome, detalhe, preco })))
+  const carregar = (tipo, prefixo) =>
+    saveMany('menu_items', PADRAO.filter((p) => (!tipo || p[0] === tipo) && (!prefixo || p[1].startsWith(prefixo))).map(([tipo, nome, detalhe = '', preco = null]) => ({ tipo, nome, detalhe, preco })))
   return (
     <>
       <Top title="Cardápio" action="Novo item" onAction={() => setSheet({})} />
@@ -1334,6 +1339,12 @@ function Cardapio() {
           <div className="pad">
             <p className="mute">Cadastre os doces e itens vendidos por unidade (cupcake, brownie, docinhos, bolo na marmita) para usar nas encomendas.</p>
             <button className="btn" onClick={() => carregar('item')}>Carregar doces e itens por unidade</button>
+          </div>
+        )}
+        {itens.length > 0 && !itens.some((i) => i.nome.startsWith('Embalagem')) && (
+          <div className="pad">
+            <p className="mute">Para as encomendas que levam embalagem, cadastre as embalagens por tamanho. A de 15 cm já vem com R$ 8,00 e as outras ela preenche quando souber o preço.</p>
+            <button className="btn" onClick={() => carregar('adicional', 'Embalagem')}>Adicionar embalagens do bolo</button>
           </div>
         )}
         {TIPOS.map(([tipo, nome]) => {
